@@ -1,9 +1,12 @@
-import { Component, EventEmitter, Output } from '@angular/core';
+import { Component, ElementRef, EventEmitter, HostListener, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { catchError, of } from 'rxjs';
 import { CartService } from '../../core/services/cart.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
+import { GameApiService } from '../../core/services/game-api.service';
+import { GameResponse } from '../../core/models/catalog.model';
 
 @Component({
   selector: 'app-header',
@@ -26,6 +29,62 @@ import { AuthApiService } from '../../core/services/auth-api.service';
           <span class="badge-hub">GameHub</span>
         </a>
 
+<<<<<<< HEAD
+        <!-- Desktop Search Bar -->
+        <div class="search-box desktop-only">
+          <span class="search-icon">🔍</span>
+          <input 
+            type="text" 
+            [(ngModel)]="searchKeyword" 
+            (ngModelChange)="onSearchInput()"
+            (focus)="onSearchFocus()"
+            (keydown)="onSearchKeydown($event)"
+            placeholder="Tìm kiếm game, tài khoản, SKU..." 
+            class="search-input"
+            role="combobox"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="showSuggestions"
+            aria-label="Tìm kiếm game, tài khoản, SKU" />
+          <button *ngIf="searchKeyword" type="button" class="btn-clear" (click)="clearSearch()" aria-label="Xóa từ khóa">✕</button>
+
+          <!-- Live Game Suggestions Dropdown -->
+          <div *ngIf="showSuggestions && searchKeyword.trim()" class="search-suggestions" role="listbox">
+            <ng-container *ngIf="filteredGames.length > 0; else noGameMatch">
+              <div class="suggestions-label">Gợi ý tựa game</div>
+              <button
+                type="button"
+                *ngFor="let g of filteredGames; let i = index"
+                class="suggestion-item"
+                [class.active]="i === activeSuggestionIndex"
+                role="option"
+                [attr.aria-selected]="i === activeSuggestionIndex"
+                (mousedown)="$event.preventDefault(); selectSuggestedGame(g)">
+                <img
+                  [src]="g.coverUrl || defaultCover"
+                  [alt]="g.name"
+                  class="suggestion-thumb"
+                  (error)="onThumbError($event)" />
+                <div class="suggestion-info">
+                  <span class="suggestion-name">{{ g.name }}</span>
+                  <span class="suggestion-sub">{{ g.publisher || 'GameHub' }}</span>
+                </div>
+                <span class="suggestion-arrow">→</span>
+              </button>
+            </ng-container>
+            <ng-template #noGameMatch>
+              <div class="suggestions-empty">Không tìm thấy tựa game khớp "{{ searchKeyword.trim() }}"</div>
+            </ng-template>
+            <button
+              type="button"
+              class="suggestion-search-all"
+              (mousedown)="$event.preventDefault(); onSearch()">
+              🔍 Tìm tất cả sản phẩm với "<strong>{{ searchKeyword.trim() }}</strong>"
+            </button>
+          </div>
+        </div>
+
+=======
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
@@ -43,6 +102,8 @@ import { AuthApiService } from '../../core/services/auth-api.service';
 
         <!-- Actions: Auth & Cart -->
         <div class="header-actions">
+<<<<<<< HEAD
+=======
           <!-- Theme Toggle Switch (Light / Dark Gacha Mode) -->
           <button
             type="button"
@@ -58,6 +119,7 @@ import { AuthApiService } from '../../core/services/auth-api.service';
             </span>
           </button>
 
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
           <!-- CART PILL BUTTON -->
           <button type="button" class="wg-cart-pill" (click)="openCart.emit()">
             <span class="cart-icon">🛒</span>
@@ -234,10 +296,114 @@ import { AuthApiService } from '../../core/services/auth-api.service';
     }
     .search-box {
       position: relative;
-      flex: 1;
+      flex: 1 1 240px;
+      min-width: 220px;
       max-width: 340px;
       display: flex;
       align-items: center;
+    }
+    .search-suggestions {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      right: 0;
+      min-width: 300px;
+      background: #ffffff;
+      border: 1px solid var(--wg-border);
+      border-radius: var(--wg-radius);
+      box-shadow: var(--wg-shadow-drop);
+      padding: 6px;
+      z-index: 1100;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-height: 380px;
+      overflow-y: auto;
+    }
+    .suggestions-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--wg-ink-3);
+      padding: 6px 10px 4px;
+    }
+    .suggestion-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      border-radius: var(--wg-radius-sm);
+      cursor: pointer;
+      text-align: left;
+      transition: var(--wg-transition);
+    }
+    .suggestion-item:hover,
+    .suggestion-item.active {
+      background: var(--wg-blue-surface);
+    }
+    .suggestion-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid var(--wg-border);
+      background: #f1f5f9;
+    }
+    .suggestion-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .suggestion-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--wg-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggestion-sub {
+      font-size: 11px;
+      color: var(--wg-ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .suggestion-arrow {
+      font-size: 12px;
+      color: var(--wg-blue);
+      opacity: 0.7;
+      flex-shrink: 0;
+    }
+    .suggestions-empty {
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--wg-ink-3);
+      text-align: center;
+    }
+    .suggestion-search-all {
+      margin-top: 4px;
+      padding: 9px 10px;
+      border: none;
+      border-top: 1px solid var(--wg-border);
+      background: transparent;
+      color: var(--wg-blue);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      border-radius: 0 0 var(--wg-radius-sm) var(--wg-radius-sm);
+      transition: var(--wg-transition);
+    }
+    .suggestion-search-all:hover {
+      background: var(--wg-blue-soft);
     }
     .search-icon {
       position: absolute;
@@ -275,7 +441,8 @@ import { AuthApiService } from '../../core/services/auth-api.service';
     .nav-links {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 18px;
+      flex-shrink: 0;
     }
     .nav-item {
       font-size: 14px;
@@ -285,6 +452,7 @@ import { AuthApiService } from '../../core/services/auth-api.service';
       display: flex;
       align-items: center;
       gap: 4px;
+      white-space: nowrap;
     }
     .nav-item:hover, .nav-item.active {
       color: var(--wg-blue);
@@ -527,55 +695,6 @@ import { AuthApiService } from '../../core/services/auth-api.service';
       background: var(--wg-ink);
       border-radius: 2px;
     }
-    .btn-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      border: 1px solid var(--wg-border);
-      background: #ffffff;
-      font-size: 14px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    /* Mobile Search Dialog */
-    .mobile-search-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      width: 100vw;
-      height: 100vh;
-      height: 100dvh;
-      background: rgba(15, 23, 42, 0.65);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      z-index: 99999;
-      display: flex;
-      align-items: flex-start;
-      padding: 16px;
-    }
-    .mobile-search-bar {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      background: #ffffff;
-      border-radius: var(--wg-radius-pill);
-      padding: 4px 16px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
-      position: relative;
-    }
-    .mobile-search-bar input {
-      flex: 1;
-      height: 44px;
-      border: none;
-      outline: none;
-      font-size: 14px;
-      padding-left: 10px;
-    }
 
     /* Mobile Drawer */
     .mobile-drawer-overlay {
@@ -677,8 +796,9 @@ import { AuthApiService } from '../../core/services/auth-api.service';
     }
   `]
 })
-export class HeaderComponent {
+export class HeaderComponent implements OnInit {
   @Output() searchEvent = new EventEmitter<string>();
+  @Output() selectGameEvent = new EventEmitter<GameResponse>();
   @Output() openLogin = new EventEmitter<void>();
   @Output() openRegister = new EventEmitter<void>();
   @Output() openCart = new EventEmitter<void>();
@@ -687,14 +807,25 @@ export class HeaderComponent {
   @Output() openSupport = new EventEmitter<void>();
 
   searchKeyword = '';
+  allGames: GameResponse[] = [];
+  filteredGames: GameResponse[] = [];
+  showSuggestions = false;
+  activeSuggestionIndex = -1;
+  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=300&auto=format&fit=crop&q=80';
+
   showUserDropdown = false;
   showMobileMenu = false;
+<<<<<<< HEAD
+=======
   showMobileSearch = false;
   isDarkMode = false;
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
 
   constructor(
     public cartService: CartService,
     public authService: AuthApiService,
+    private gameService: GameApiService,
+    private elRef: ElementRef,
     private router: Router
   ) {
     const savedTheme = localStorage.getItem('wg_theme_mode');
@@ -714,6 +845,105 @@ export class HeaderComponent {
     }
   }
 
+  ngOnInit(): void {
+    this.gameService.getActiveGames(undefined, 0, 50)
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        if (res?.data?.content) {
+          this.allGames = res.data.content;
+        }
+      });
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.elRef.nativeElement.contains(event.target)) {
+      this.showSuggestions = false;
+      this.showUserDropdown = false;
+    }
+  }
+
+  private normalizeText(text: string): string {
+    return (text || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{Diacritic}/gu, '')
+      .replace(/đ/g, 'd')
+      .trim();
+  }
+
+  private getInitialsOfWords(text: string): string {
+    return this.normalizeText(text)
+      .split(/[\s:_-]+/)
+      .filter(Boolean)
+      .map(w => w[0])
+      .join('');
+  }
+
+  onSearchInput(): void {
+    const q = this.normalizeText(this.searchKeyword);
+    this.activeSuggestionIndex = -1;
+    if (!q) {
+      this.filteredGames = [];
+      this.showSuggestions = false;
+      return;
+    }
+    this.filteredGames = this.allGames
+      .filter(g =>
+        this.normalizeText(g.name).includes(q) ||
+        this.normalizeText(g.slug || '').includes(q) ||
+        this.normalizeText(g.publisher || '').includes(q) ||
+        this.getInitialsOfWords(g.name).includes(q)
+      )
+      .slice(0, 8);
+    this.showSuggestions = true;
+  }
+
+  onSearchFocus(): void {
+    if (this.searchKeyword.trim()) {
+      this.onSearchInput();
+    }
+  }
+
+  onSearchKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    if (event.key === 'ArrowDown' && this.filteredGames.length > 0) {
+      event.preventDefault();
+      this.showSuggestions = true;
+      this.activeSuggestionIndex = (this.activeSuggestionIndex + 1) % this.filteredGames.length;
+    } else if (event.key === 'ArrowUp' && this.filteredGames.length > 0) {
+      event.preventDefault();
+      this.showSuggestions = true;
+      this.activeSuggestionIndex = this.activeSuggestionIndex <= 0
+        ? this.filteredGames.length - 1
+        : this.activeSuggestionIndex - 1;
+    } else if (event.key === 'Escape') {
+      this.showSuggestions = false;
+      this.activeSuggestionIndex = -1;
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (this.showSuggestions && this.activeSuggestionIndex >= 0 && this.filteredGames[this.activeSuggestionIndex]) {
+        this.selectSuggestedGame(this.filteredGames[this.activeSuggestionIndex]);
+      } else {
+        this.onSearch();
+      }
+    }
+  }
+
+  selectSuggestedGame(game: GameResponse): void {
+    this.searchKeyword = game.name;
+    this.showSuggestions = false;
+    this.activeSuggestionIndex = -1;
+    this.selectGameEvent.emit(game);
+  }
+
+  onThumbError(event: Event): void {
+    const img = event.target as HTMLImageElement;
+    if (img && img.src !== this.defaultCover) {
+      img.src = this.defaultCover;
+    }
+  }
+
   goToProfile(): void {
     this.router.navigate(['/profile']);
   }
@@ -723,11 +953,16 @@ export class HeaderComponent {
   }
 
   onSearch(): void {
+    this.showSuggestions = false;
+    this.activeSuggestionIndex = -1;
     this.searchEvent.emit(this.searchKeyword.trim());
   }
 
   clearSearch(): void {
     this.searchKeyword = '';
+    this.filteredGames = [];
+    this.showSuggestions = false;
+    this.activeSuggestionIndex = -1;
     this.searchEvent.emit('');
   }
 
