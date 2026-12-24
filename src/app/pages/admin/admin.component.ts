@@ -128,7 +128,7 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
             [class.active]="activeTab === 'STOCK'" 
             (click)="activeTab = 'STOCK'; sidebarOpen = false">
             <span class="icon">📈</span>
-            <span>Tồn kho (vw_product_stock)</span>
+            <span>Tồn kho </span>
           </button>
 
           <button 
