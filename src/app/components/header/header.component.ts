@@ -29,62 +29,6 @@ import { GameResponse } from '../../core/models/catalog.model';
           <span class="badge-hub">GameHub</span>
         </a>
 
-<<<<<<< HEAD
-        <!-- Desktop Search Bar -->
-        <div class="search-box desktop-only">
-          <span class="search-icon">🔍</span>
-          <input 
-            type="text" 
-            [(ngModel)]="searchKeyword" 
-            (ngModelChange)="onSearchInput()"
-            (focus)="onSearchFocus()"
-            (keydown)="onSearchKeydown($event)"
-            placeholder="Tìm kiếm game, tài khoản, SKU..." 
-            class="search-input"
-            role="combobox"
-            aria-autocomplete="list"
-            [attr.aria-expanded]="showSuggestions"
-            aria-label="Tìm kiếm game, tài khoản, SKU" />
-          <button *ngIf="searchKeyword" type="button" class="btn-clear" (click)="clearSearch()" aria-label="Xóa từ khóa">✕</button>
-
-          <!-- Live Game Suggestions Dropdown -->
-          <div *ngIf="showSuggestions && searchKeyword.trim()" class="search-suggestions" role="listbox">
-            <ng-container *ngIf="filteredGames.length > 0; else noGameMatch">
-              <div class="suggestions-label">Gợi ý tựa game</div>
-              <button
-                type="button"
-                *ngFor="let g of filteredGames; let i = index"
-                class="suggestion-item"
-                [class.active]="i === activeSuggestionIndex"
-                role="option"
-                [attr.aria-selected]="i === activeSuggestionIndex"
-                (mousedown)="$event.preventDefault(); selectSuggestedGame(g)">
-                <img
-                  [src]="g.coverUrl || defaultCover"
-                  [alt]="g.name"
-                  class="suggestion-thumb"
-                  (error)="onThumbError($event)" />
-                <div class="suggestion-info">
-                  <span class="suggestion-name">{{ g.name }}</span>
-                  <span class="suggestion-sub">{{ g.publisher || 'GameHub' }}</span>
-                </div>
-                <span class="suggestion-arrow">→</span>
-              </button>
-            </ng-container>
-            <ng-template #noGameMatch>
-              <div class="suggestions-empty">Không tìm thấy tựa game khớp "{{ searchKeyword.trim() }}"</div>
-            </ng-template>
-            <button
-              type="button"
-              class="suggestion-search-all"
-              (mousedown)="$event.preventDefault(); onSearch()">
-              🔍 Tìm tất cả sản phẩm với "<strong>{{ searchKeyword.trim() }}</strong>"
-            </button>
-          </div>
-        </div>
-
-=======
->>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
@@ -102,8 +46,6 @@ import { GameResponse } from '../../core/models/catalog.model';
 
         <!-- Actions: Auth & Cart -->
         <div class="header-actions">
-<<<<<<< HEAD
-=======
           <!-- Theme Toggle Switch (Light / Dark Gacha Mode) -->
           <button
             type="button"
@@ -119,7 +61,6 @@ import { GameResponse } from '../../core/models/catalog.model';
             </span>
           </button>
 
->>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
           <!-- CART PILL BUTTON -->
           <button type="button" class="wg-cart-pill" (click)="openCart.emit()">
             <span class="cart-icon">🛒</span>
@@ -811,15 +752,12 @@ export class HeaderComponent implements OnInit {
   filteredGames: GameResponse[] = [];
   showSuggestions = false;
   activeSuggestionIndex = -1;
-  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=300&auto=format&fit=crop&q=80';
+  defaultCover = '/images/games/wuthering-waves.png';
 
   showUserDropdown = false;
   showMobileMenu = false;
-<<<<<<< HEAD
-=======
   showMobileSearch = false;
   isDarkMode = false;
->>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
 
   constructor(
     public cartService: CartService,
