@@ -10,6 +10,7 @@ import { ProductApiService } from '../../core/services/product-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { CategoryResponse, GameResponse } from '../../core/models/catalog.model';
 import { ProductResponse } from '../../core/models/product.model';
+import { getGameCoverFallback, resolveGameCoverUrl } from '../../core/utils/gacha-visual-catalog.util';
 
 @Component({
   selector: 'app-games',
@@ -246,7 +247,12 @@ import { ProductResponse } from '../../core/models/product.model';
             class="game-catalog-card"
             (click)="openGameProducts(g)">
             <div class="card-thumb">
-              <img [src]="g.coverUrl || defaultCover" [alt]="g.name" loading="lazy" />
+              <img
+                [src]="getGameCover(g)"
+                [alt]="g.name"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                (error)="onGameCoverError($event, g.slug)" />
               <div class="card-shine"></div>
               <span class="publisher-badge">{{ g.publisher || 'GameHub' }}</span>
             </div>
@@ -784,6 +790,10 @@ export class GamesComponent implements OnInit {
     'wuthering-waves',
     'honkai-star-rail',
     'zenless-zone-zero',
+    'arknights-endfield',
+    'blue-archive',
+    'honkai-impact-3rd',
+    'punishing-gray-raven',
     'fate-grand-order',
     'arknights',
     'azur-lane'
@@ -1083,6 +1093,19 @@ export class GamesComponent implements OnInit {
     }
 
     this.filteredGames = result;
+  }
+
+  getGameCover(game: GameResponse): string {
+    return resolveGameCoverUrl(game.slug, game.coverUrl, this.defaultCover);
+  }
+
+  onGameCoverError(event: Event, slug?: string): void {
+    const img = event.target as HTMLImageElement | null;
+    if (!img) return;
+    const fallback = getGameCoverFallback(slug, this.defaultCover);
+    if (img.src !== fallback && !img.src.endsWith(fallback)) {
+      img.src = fallback;
+    }
   }
 
   openGameProducts(game: GameResponse): void {

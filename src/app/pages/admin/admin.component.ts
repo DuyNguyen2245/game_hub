@@ -12,11 +12,21 @@ import { CouponApiService } from '../../core/services/coupon-api.service';
 import { TicketApiService, TicketResponse } from '../../core/services/ticket-api.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { ToastService } from '../../core/services/toast.service';
+import { VisualAssetApiService } from '../../core/services/visual-asset-api.service';
 import { InventoryResponse, ProductResourceItem, ProductResponse, StockResponse } from '../../core/models/product.model';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
 import { CouponRequest, CouponResponse, OrderResponse } from '../../core/models/order.model';
 import { AdminUserResponse, AdminWalletTransactionResponse } from '../../core/models/auth.model';
 import { parseSecretFields } from '../../core/utils/secret-parser.util';
+import {
+  FacetVisualInfo,
+  getGameCoverFallback,
+  getGameFilterMeta,
+  loadCatalogSuggestionsForGame,
+  normalizeVisualKey,
+  resolveFacetVisual,
+  resolveGameCoverUrl
+} from '../../core/utils/gacha-visual-catalog.util';
 
 type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'COUPONS' | 'ORDERS' | 'USERS' | 'STOCK' | 'TICKETS' | 'SETTINGS';
 type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
@@ -314,146 +324,380 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
               </button>
             </div>
 
-            <!-- Product Create / Edit Modal -->
+            <!-- Product Create / Edit Modal (Wide & Spacious Layout + Visual Catalog Picker) -->
             <div *ngIf="showProductModal" class="modal-backdrop-custom">
-              <div class="modal-card-custom">
+              <div class="modal-card-custom modal-xl">
                 <div class="modal-header-custom">
-                  <h3>{{ editingProductId ? 'Chỉnh sửa sản phẩm #' + editingProductId : 'Tạo sản phẩm mới' }}</h3>
-                  <button class="btn-close-custom" (click)="showProductModal = false">✕</button>
-                </div>
-                <div class="modal-body-custom">
-                  <div class="form-grid">
-                    <div class="form-field full">
-                      <label>Tên sản phẩm *</label>
-                      <input type="text" [(ngModel)]="prodForm.name" placeholder="Ví dụ: Acc Wuthering Waves..." />
-                    </div>
-                    <div class="form-field">
-                      <label>Mã SKU *</label>
-                      <input type="text" [(ngModel)]="prodForm.sku" placeholder="WW-ACC-001" />
-                    </div>
-                    <div class="form-field">
-                      <label>Slug URL *</label>
-                      <input type="text" [(ngModel)]="prodForm.slug" placeholder="tu-dong-tao-neu-trong" />
-                    </div>
-                    <div class="form-field">
-                      <label>Loại sản phẩm</label>
-                      <select [(ngModel)]="prodForm.type">
-                        <option value="ACCOUNT">Tài khoản (ACCOUNT)</option>
-                        <option value="GAME_KEY">Game Key (GAME_KEY)</option>
-                        <option value="ITEM_CODE">Mã vật phẩm (ITEM_CODE)</option>
-                      </select>
-                    </div>
-                    <div class="form-field">
-                      <label>Trạng thái</label>
-                      <select [(ngModel)]="prodForm.status">
-                        <option value="ACTIVE">ACTIVE (Đang bán)</option>
-                        <option value="DRAFT">DRAFT (Nháp)</option>
-                        <option value="HIDDEN">HIDDEN (Ẩn)</option>
-                      </select>
-                    </div>
-                    <div class="form-field">
-                      <label>Thuộc Game *</label>
-                      <select [(ngModel)]="prodForm.gameId">
-                        <option *ngFor="let g of games" [ngValue]="g.id">{{ g.name }}</option>
-                      </select>
-                    </div>
-                    <div class="form-field">
-                      <label>Thuộc Danh mục *</label>
-                      <select [(ngModel)]="prodForm.categoryId">
-                        <option *ngFor="let c of categories" [ngValue]="c.id">{{ c.name }}</option>
-                      </select>
-                    </div>
-                    <div class="form-field">
-                      <label>Giá niêm yết (VNĐ) *</label>
-                      <input type="number" [(ngModel)]="prodForm.price" />
-                    </div>
-                    <div class="form-field">
-                      <label>Giá khuyến mãi (VNĐ)</label>
-                      <input type="number" [(ngModel)]="prodForm.salePrice" placeholder="Bỏ trống nếu không sale" />
-                    </div>
-                    <div class="form-field">
-                      <label>Nền tảng (Platform)</label>
-                      <input type="text" [(ngModel)]="prodForm.platform" placeholder="PC, Mobile..." />
-                    </div>
-                    <div class="form-field">
-                      <label>Server (Máy chủ)</label>
-                      <input type="text" [(ngModel)]="prodForm.serverName" placeholder="Asia, Global..." />
-                    </div>
-                    <div class="form-field full">
-                      <label>Mô tả chi tiết</label>
-                      <textarea [(ngModel)]="prodForm.description" rows="2"></textarea>
-                    </div>
-
-                    <!-- Account Resources Editor -->
-                    <div class="form-field full resource-editor-box">
-                      <div class="resource-editor-head">
-                        <label style="margin: 0;">💎 Tài nguyên có trong tài khoản (dùng để hiển thị, tìm kiếm & sắp xếp)</label>
-                        <div class="resource-preset-btns">
-                          <button type="button" class="action-btn" (click)="applyResourcePreset('REROLL')">⚡ Mẫu Reroll</button>
-                          <button type="button" class="action-btn edit" (click)="applyResourcePreset('ENDGAME')">👑 Mẫu Endgame</button>
-                          <button type="button" class="action-btn" (click)="addResourceRow()">+ Thêm dòng</button>
-                        </div>
-                      </div>
-                      <div class="resource-hint">
-                        Mẹo: Với <strong>Nhân vật</strong> hoặc <strong>Vũ khí / Kiếm</strong>, ngăn cách nhiều món bằng dấu phẩy (VD: <code>Ayaka, Raiden Shogun</code> hoặc <code>Ánh Sáng Đêm Sương Mù, Trượng Hộ Ma</code>).
-                      </div>
-
-                      <div *ngIf="prodResources.length === 0" class="resource-empty">
-                        Chưa có dòng tài nguyên nào. Chọn mẫu nhanh bên trên hoặc bấm <strong>+ Thêm dòng</strong>.
-                      </div>
-
-                      <div *ngFor="let r of prodResources; let i = index" class="resource-row">
-                        <select [(ngModel)]="r.key" (ngModelChange)="onResourceKeyChange(r)" class="res-key-select">
-                          <option value="gems">💎 Gems / Nguyên Thạch</option>
-                          <option value="pulls">🎫 Vé quay (Pulls)</option>
-                          <option value="characters">⭐ Nhân vật</option>
-                          <option value="weapons">⚔️ Vũ khí / Kiếm</option>
-                          <option value="map_progress">🗺️ Tiến trình Map</option>
-                          <option value="level">📈 Cấp độ (AR / UL)</option>
-                          <option value="pity">🎯 Pity / Bảo hiểm</option>
-                          <option value="custom">🔖 Khác (Tùy chỉnh)</option>
-                        </select>
-                        <input type="text" [(ngModel)]="r.label" placeholder="Tên hiển thị" class="res-label-input" />
-                        <input type="text" [(ngModel)]="r.value" [placeholder]="getResourcePlaceholder(r.key)" class="res-val-input" />
-                        <button type="button" class="btn-res-del" (click)="removeResourceRow(i)" title="Xóa dòng">✕</button>
-                      </div>
-                    </div>
-
-                    <!-- Quick Initial Accounts Import when creating new product -->
-                    <div *ngIf="!editingProductId" class="form-field full resource-editor-box" style="margin-top: 6px;">
-                      <ng-container *ngIf="prodForm.type === 'ACCOUNT'; else initKeyBlock">
-                        <div class="resource-editor-head">
-                          <label style="margin: 0;">🔑 Nhập sẵn Tài khoản & Mật khẩu (tùy chọn)</label>
-                          <button type="button" class="action-btn edit" (click)="addInitialAccountRow()">+ Thêm dòng acc</button>
-                        </div>
-                        <div class="resource-hint" style="margin-bottom: 8px;">
-                          Nhập riêng từng ô Tài khoản, Mật khẩu, Email (tùy chọn). Lưu sản phẩm là tự động tạo acc vào kho bán ngay.
-                        </div>
-                        <div *ngIf="prodInitialAccounts.length === 0" class="resource-empty">
-                          Bấm <strong>+ Thêm dòng acc</strong> để nhập sẵn TK/MK ngay khi tạo sản phẩm (hoặc bỏ trống để thêm sau).
-                        </div>
-                        <div *ngFor="let acc of prodInitialAccounts; let i = index" class="acc-cred-grid" style="margin-bottom: 8px;">
-                          <input type="text" [(ngModel)]="acc.accountUsername" placeholder="👤 Tài khoản *" class="res-val-input" />
-                          <input type="text" [(ngModel)]="acc.accountPassword" placeholder="🔑 Mật khẩu *" class="res-val-input" />
-                          <input type="text" [(ngModel)]="acc.accountEmail" placeholder="📧 Email (tùy chọn)" class="res-val-input" />
-                          <input type="text" [(ngModel)]="acc.accountEmailPassword" placeholder="🔐 MK Email (tùy chọn)" class="res-val-input" />
-                          <button type="button" class="btn-res-del" (click)="removeInitialAccountRow(i)" title="Xóa dòng">✕</button>
-                        </div>
-                      </ng-container>
-
-                      <ng-template #initKeyBlock>
-                        <label style="margin-bottom: 4px;">🎟️ Nhập sẵn danh sách Key / Code (tùy chọn — mỗi dòng 1 mã)</label>
-                        <textarea
-                          [(ngModel)]="prodInitialAccountsText"
-                          rows="3"
-                          placeholder="KEY-XXXX-YYYY-ZZZZ&#10;KEY-AAAA-BBBB-CCCC"></textarea>
-                      </ng-template>
+                  <div>
+                    <h3 style="margin: 0;">{{ editingProductId ? '✏️ Chỉnh sửa sản phẩm #' + editingProductId : '✨ Tạo sản phẩm / Tài khoản mới' }}</h3>
+                    <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                      Điền thông tin sản phẩm, chọn nhanh nhân vật/vũ khí có ảnh tự động hoặc kéo thả ảnh riêng.
                     </div>
                   </div>
+                  <button class="btn-close-custom" (click)="showProductModal = false">✕</button>
                 </div>
+
+                <div class="modal-body-custom modal-body-spacious">
+                  <!-- SECTION 1: THÔNG TIN CƠ BẢN -->
+                  <div class="modal-section-card">
+                    <div class="modal-section-title">1️⃣ Thông tin cơ bản & Giá bán</div>
+                    <div class="form-grid-3">
+                      <div class="form-field span-2">
+                        <label>Tên sản phẩm *</label>
+                        <input type="text" [(ngModel)]="prodForm.name" placeholder="Ví dụ: Acc Wuthering Waves UL60 - Jinhsi + Changli + Trấn..." />
+                      </div>
+                      <div class="form-field">
+                        <label>Mã SKU *</label>
+                        <input type="text" [(ngModel)]="prodForm.sku" placeholder="WW-ACC-001" />
+                      </div>
+
+                      <div class="form-field">
+                        <label>Thuộc Game *</label>
+                        <select [(ngModel)]="prodForm.gameId" (ngModelChange)="onProductGameChange()">
+                          <option *ngFor="let g of games" [ngValue]="g.id">{{ g.name }}</option>
+                        </select>
+                      </div>
+                      <div class="form-field">
+                        <label>Thuộc Danh mục *</label>
+                        <select [(ngModel)]="prodForm.categoryId">
+                          <option *ngFor="let c of categories" [ngValue]="c.id">{{ c.name }}</option>
+                        </select>
+                      </div>
+                      <div class="form-field">
+                        <label>Loại sản phẩm</label>
+                        <select [(ngModel)]="prodForm.type">
+                          <option value="ACCOUNT">Tài khoản (ACCOUNT)</option>
+                          <option value="GAME_KEY">Game Key (GAME_KEY)</option>
+                          <option value="ITEM_CODE">Mã vật phẩm (ITEM_CODE)</option>
+                        </select>
+                      </div>
+
+                      <div class="form-field">
+                        <label>Giá niêm yết (VNĐ) *</label>
+                        <input type="number" [(ngModel)]="prodForm.price" />
+                      </div>
+                      <div class="form-field">
+                        <label>Giá khuyến mãi (VNĐ)</label>
+                        <input type="number" [(ngModel)]="prodForm.salePrice" placeholder="Bỏ trống nếu không sale" />
+                      </div>
+                      <div class="form-field">
+                        <label>Trạng thái hiển thị</label>
+                        <select [(ngModel)]="prodForm.status">
+                          <option value="ACTIVE">ACTIVE (Đang bán)</option>
+                          <option value="DRAFT">DRAFT (Nháp)</option>
+                          <option value="HIDDEN">HIDDEN (Ẩn)</option>
+                        </select>
+                      </div>
+
+                      <div class="form-field">
+                        <label>Nền tảng (Platform)</label>
+                        <input type="text" [(ngModel)]="prodForm.platform" placeholder="PC/Mobile..." />
+                      </div>
+                      <div class="form-field">
+                        <label>Server (Máy chủ)</label>
+                        <input type="text" [(ngModel)]="prodForm.serverName" placeholder="Asia, SEA, Global..." />
+                      </div>
+                      <div class="form-field">
+                        <label>Slug URL</label>
+                        <input type="text" [(ngModel)]="prodForm.slug" placeholder="Tự động tạo theo tên nếu bỏ trống" />
+                      </div>
+
+                      <div class="form-field span-3">
+                        <label>Mô tả chi tiết</label>
+                        <textarea [(ngModel)]="prodForm.description" rows="2" placeholder="Ghi chú nổi bật về tài khoản: trắng thông tin, đổi mail gốc, clear endgame..."></textarea>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- SECTION 2: TÀI NGUYÊN & CHỌN NHANH NHÂN VẬT / VŨ KHÍ CÓ ẢNH -->
+                  <div class="modal-section-card">
+                    <div class="resource-editor-head">
+                      <div class="modal-section-title" style="margin: 0;">2️⃣ Tài nguyên trong tài khoản & Ảnh Nhân vật / Vũ khí</div>
+                      <div class="resource-preset-btns">
+                        <button type="button" class="action-btn" (click)="applyResourcePreset('REROLL')">⚡ Mẫu Reroll</button>
+                        <button type="button" class="action-btn edit" (click)="applyResourcePreset('ENDGAME')">👑 Mẫu Endgame</button>
+                        <button type="button" class="action-btn" (click)="addResourceRow()">+ Thêm dòng</button>
+                      </div>
+                    </div>
+
+                    <div class="resource-hint">
+                      Mẹo: Nhập nhiều <strong>Nhân vật</strong> hoặc <strong>Vũ khí</strong> cách nhau bằng dấu phẩy, hoặc bấm chọn trực tiếp ở bảng ảnh bên dưới để tránh gõ sai tên. Hệ thống tự động lấy ảnh chính chủ theo tên; nếu nhân vật mới chưa có ảnh, bấm <strong>📷 Gán ảnh riêng</strong>.
+                    </div>
+
+                    <div *ngIf="prodResources.length === 0" class="resource-empty">
+                      Chưa có dòng tài nguyên nào. Chọn mẫu nhanh bên trên, bấm <strong>+ Thêm dòng</strong>, hoặc bấm chọn nhân vật ở bảng ảnh bên dưới.
+                    </div>
+
+                    <div *ngFor="let r of prodResources; let i = index" class="resource-row spacious">
+                      <select [(ngModel)]="r.key" (ngModelChange)="onResourceKeyChange(r)" class="res-key-select">
+                        <option value="gems">💎 Gems / Nguyên Thạch</option>
+                        <option value="pulls">🎫 Vé quay (Pulls)</option>
+                        <option value="characters">⭐ Nhân vật</option>
+                        <option value="weapons">⚔️ Vũ khí / Kiếm</option>
+                        <option value="map_progress">🗺️ Tiến trình Map</option>
+                        <option value="level">📈 Cấp độ (AR / UL)</option>
+                        <option value="pity">🎯 Pity / Bảo hiểm</option>
+                        <option value="custom">🔖 Khác (Tùy chỉnh)</option>
+                      </select>
+                      <input type="text" [(ngModel)]="r.label" placeholder="Tên hiển thị" class="res-label-input" />
+                      <input type="text" [(ngModel)]="r.value" [placeholder]="getResourcePlaceholder(r.key)" class="res-val-input" />
+                      <button type="button" class="btn-res-del" (click)="removeResourceRow(i)" title="Xóa dòng">✕</button>
+                    </div>
+
+                    <!-- LIVE PREVIEW OF ENTERED CHARACTERS & WEAPONS + STATUS -->
+                    <div
+                      *ngIf="(!isSelectedProductGameHideCharacters() && getProductResourceTokens('character').length > 0) || (!isSelectedProductGameHideWeapons() && getProductResourceTokens('weapon').length > 0)"
+                      class="avp-preview-box">
+                      <div class="avp-preview-head">
+                        <span>👁️ Xem trước ảnh hiển thị ngoài Trang chủ (tự nhận diện theo tên)</span>
+                      </div>
+
+                      <div *ngIf="!isSelectedProductGameHideCharacters() && getProductResourceTokens('character').length > 0" class="avp-chip-group">
+                        <span class="avp-group-lbl">⭐ Nhân vật:</span>
+                        <div class="avp-chips-wrap">
+                          <div *ngFor="let ch of getProductResourceTokens('character')" class="avp-chip" [class.missing]="!ch.isStaticHit">
+                            <img [src]="ch.imageUrl" [alt]="ch.name" referrerpolicy="no-referrer" (error)="onAdminVisualImgError($event, ch.fallbackUrl)" />
+                            <div class="avp-chip-info">
+                              <strong>{{ ch.name }}</strong>
+                              <small *ngIf="ch.source === 'custom'" class="st-custom">📌 Ảnh riêng</small>
+                              <small *ngIf="ch.source === 'static' || ch.source === 'live'" class="st-auto">✨ Tự động</small>
+                              <small *ngIf="!ch.isStaticHit" class="st-warn">⚠️ Chưa có ảnh</small>
+                            </div>
+                            <button
+                              type="button"
+                              class="avp-chip-upload"
+                              (click)="openCustomVisualUploader('CHARACTER', ch.name)"
+                              title="Tải / đổi ảnh riêng cho nhân vật này">
+                              📷
+                            </button>
+                            <button
+                              type="button"
+                              class="avp-chip-remove"
+                              (click)="toggleSuggestionInProductResource('character', ch.name)"
+                              title="Bỏ khỏi danh sách">
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div *ngIf="!isSelectedProductGameHideWeapons() && getProductResourceTokens('weapon').length > 0" class="avp-chip-group">
+                        <span class="avp-group-lbl">⚔️ Vũ khí:</span>
+                        <div class="avp-chips-wrap">
+                          <div *ngFor="let wp of getProductResourceTokens('weapon')" class="avp-chip" [class.missing]="!wp.isStaticHit">
+                            <img [src]="wp.imageUrl" [alt]="wp.name" referrerpolicy="no-referrer" (error)="onAdminVisualImgError($event, wp.fallbackUrl)" />
+                            <div class="avp-chip-info">
+                              <strong>{{ wp.name }}</strong>
+                              <small *ngIf="wp.source === 'custom'" class="st-custom">📌 Ảnh riêng</small>
+                              <small *ngIf="wp.source === 'static' || wp.source === 'live'" class="st-auto">✨ Tự động</small>
+                              <small *ngIf="!wp.isStaticHit" class="st-warn">⚠️ Chưa có ảnh</small>
+                            </div>
+                            <button
+                              type="button"
+                              class="avp-chip-upload"
+                              (click)="openCustomVisualUploader('WEAPON', wp.name)"
+                              title="Tải / đổi ảnh riêng cho vũ khí này">
+                              📷
+                            </button>
+                            <button
+                              type="button"
+                              class="avp-chip-remove"
+                              (click)="toggleSuggestionInProductResource('weapon', wp.name)"
+                              title="Bỏ khỏi danh sách">
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- VISUAL SUGGESTION PICKER + CUSTOM IMAGE UPLOADER -->
+                    <div class="avp-picker-shell">
+                      <div class="avp-toolbar">
+                        <div class="avp-tabs">
+                          <button
+                            *ngIf="!isSelectedProductGameHideCharacters()"
+                            type="button"
+                            class="avp-tab-btn"
+                            [class.active]="adminPickerTab === 'character'"
+                            (click)="adminPickerTab = 'character'">
+                            ⭐ Chọn nhanh Nhân vật ({{ adminCharSuggestions.length }})
+                          </button>
+                          <button
+                            *ngIf="!isSelectedProductGameHideWeapons()"
+                            type="button"
+                            class="avp-tab-btn"
+                            [class.active]="adminPickerTab === 'weapon'"
+                            (click)="adminPickerTab = 'weapon'">
+                            {{ isSelectedProductGameHideCharacters() ? '🔫 Chọn nhanh Skin Súng & Dao' : '⚔️ Chọn nhanh Vũ khí' }} ({{ adminWeaponSuggestions.length }})
+                          </button>
+                        </div>
+
+                        <div class="avp-right-actions">
+                          <button
+                            type="button"
+                            class="action-btn edit"
+                            (click)="openCustomVisualUploader(isSelectedProductGameHideCharacters() || (adminPickerTab === 'weapon' && !isSelectedProductGameHideWeapons()) ? 'WEAPON' : 'CHARACTER', '')">
+                            📷 Gán / Kéo thả ảnh mới
+                          </button>
+                          <button
+                            type="button"
+                            class="action-btn"
+                            (click)="showAdminVisualPicker = !showAdminVisualPicker">
+                            {{ showAdminVisualPicker ? 'Thu gọn ▴' : 'Mở bảng chọn ▾' }}
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Inline Custom Image Upload Box -->
+                      <div *ngIf="showCustomVisualForm" class="avp-custom-uploader">
+                        <div class="avp-cu-head">
+                          <strong>📷 Gán ảnh tùy chỉnh (lưu vào Database cho cả Trang chủ & Admin)</strong>
+                          <button type="button" class="btn-close-custom" (click)="showCustomVisualForm = false">✕</button>
+                        </div>
+                        <div class="avp-cu-grid">
+                          <div class="form-field">
+                            <label>Loại</label>
+                            <select [(ngModel)]="customVisualKind">
+                              <option value="CHARACTER" *ngIf="!isSelectedProductGameHideCharacters()">⭐ Nhân vật</option>
+                              <option value="WEAPON" *ngIf="!isSelectedProductGameHideWeapons()">⚔️ Vũ khí / Skin</option>
+                            </select>
+                          </div>
+                          <div class="form-field">
+                            <label>Tên chính xác *</label>
+                            <input type="text" [(ngModel)]="customVisualName" placeholder="VD: Mavuika, Castorice, Zani..." />
+                          </div>
+                          <div class="form-field">
+                            <label>Kéo thả hoặc chọn ảnh (PNG/JPG/WEBP)</label>
+                            <div
+                              class="avp-mini-dropzone"
+                              [class.dragging]="isDraggingCustomVisual"
+                              (dragover)="onCustomVisualDragOver($event)"
+                              (dragleave)="onCustomVisualDragLeave($event)"
+                              (drop)="onCustomVisualDrop($event)"
+                              (click)="customVisualFileInput.click()">
+                              <input
+                                #customVisualFileInput
+                                type="file"
+                                accept="image/png,image/jpeg,image/webp,image/gif"
+                                style="display: none;"
+                                (change)="onCustomVisualFileSelected($event)" />
+                              <ng-container *ngIf="uploadingCustomVisual">
+                                <span>⏳ Đang tải ảnh lên...</span>
+                              </ng-container>
+                              <ng-container *ngIf="!uploadingCustomVisual && customVisualImageUrl">
+                                <img [src]="customVisualImageUrl" alt="Preview" class="avp-mini-preview" />
+                                <span>Đã tải ảnh ✓ (bấm để đổi)</span>
+                              </ng-container>
+                              <ng-container *ngIf="!uploadingCustomVisual && !customVisualImageUrl">
+                                <span>🖼️ Kéo thả ảnh vào đây hoặc bấm chọn tệp</span>
+                              </ng-container>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="avp-cu-footer">
+                          <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showCustomVisualForm = false">Đóng</button>
+                          <button
+                            type="button"
+                            class="btn-pill btn-pill-primary btn-pill-sm"
+                            [disabled]="uploadingCustomVisual || !customVisualName.trim() || !customVisualImageUrl"
+                            (click)="saveCustomVisualAsset()">
+                            💾 Lưu ảnh & Gắn vào kho
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Search + Clickable Visual Cards Grid -->
+                      <div *ngIf="showAdminVisualPicker" class="avp-picker-body">
+                        <div class="avp-search-row">
+                          <input
+                            type="text"
+                            [(ngModel)]="adminPickerSearch"
+                            placeholder="🔍 Gõ tên nhân vật hoặc vũ khí để tìm nhanh (bấm vào ảnh để thêm/bỏ)..."
+                            class="avp-search-input" />
+                          <button *ngIf="adminPickerSearch" type="button" class="action-btn" (click)="adminPickerSearch = ''">✕</button>
+                        </div>
+
+                        <div *ngIf="adminPickerLoading" class="resource-empty">
+                          ⏳ Đang tải kho ảnh nhân vật & vũ khí từ API chính thức...
+                        </div>
+
+                        <div *ngIf="!adminPickerLoading" class="avp-cards-grid">
+                          <button
+                            type="button"
+                            *ngFor="let item of getAdminSuggestions(adminPickerTab)"
+                            class="avp-card"
+                            [class.skin-card]="adminPickerTab === 'weapon'"
+                            [class.selected]="isTokenInProductResource(adminPickerTab, item.name)"
+                            (click)="toggleSuggestionInProductResource(adminPickerTab, item.name)"
+                            [title]="item.name">
+                            <img [src]="item.imageUrl" [alt]="item.name" loading="lazy" referrerpolicy="no-referrer" (error)="onAdminVisualImgError($event, item.fallbackUrl)" />
+                            <span class="avp-card-name">{{ item.name }}</span>
+                            <span *ngIf="isTokenInProductResource(adminPickerTab, item.name)" class="avp-card-tick">✓</span>
+                          </button>
+                        </div>
+
+                        <div
+                          *ngIf="!adminPickerLoading && getAdminFilteredSuggestionCount(adminPickerTab) > getAdminSuggestions(adminPickerTab).length"
+                          class="avp-load-more-bar">
+                          <span>
+                            Đang hiển thị <strong>{{ getAdminSuggestions(adminPickerTab).length }}</strong> / {{ getAdminFilteredSuggestionCount(adminPickerTab) }} mục
+                            (gõ tên vào ô tìm kiếm để lọc nhanh)
+                          </span>
+                          <div style="display: flex; gap: 6px;">
+                            <button type="button" class="action-btn" (click)="adminPickerLimit = adminPickerLimit + 60">+ Xem thêm 60</button>
+                            <button type="button" class="action-btn edit" (click)="adminPickerLimit = getAdminFilteredSuggestionCount(adminPickerTab)">Xem tất cả</button>
+                          </div>
+                        </div>
+
+                        <div
+                          *ngIf="!adminPickerLoading && getAdminSuggestions(adminPickerTab).length === 0"
+                          class="resource-empty"
+                          style="margin-top: 8px;">
+                          Không tìm thấy gợi ý nào khớp với "{{ adminPickerSearch }}". Bạn có thể gõ thẳng tên vào ô tài nguyên phía trên và bấm <strong>📷 Gán / Kéo thả ảnh mới</strong>.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- SECTION 3: NHẬP SẴN TÀI KHOẢN / KEY VÀO KHO -->
+                  <div *ngIf="!editingProductId" class="modal-section-card">
+                    <ng-container *ngIf="prodForm.type === 'ACCOUNT'; else initKeyBlock">
+                      <div class="resource-editor-head">
+                        <div class="modal-section-title" style="margin: 0;">3️⃣ Nhập sẵn Tài khoản & Mật khẩu vào kho (tùy chọn)</div>
+                        <button type="button" class="action-btn edit" (click)="addInitialAccountRow()">+ Thêm dòng acc</button>
+                      </div>
+                      <div class="resource-hint" style="margin-bottom: 10px;">
+                        Nhập riêng từng ô Tài khoản, Mật khẩu, Email (tùy chọn). Lưu sản phẩm là tự động đưa acc vào kho bán ngay.
+                      </div>
+                      <div *ngIf="prodInitialAccounts.length === 0" class="resource-empty">
+                        Bấm <strong>+ Thêm dòng acc</strong> để nhập sẵn TK/MK ngay khi tạo sản phẩm (hoặc bỏ trống để thêm sau trong mục QL Acc).
+                      </div>
+                      <div *ngFor="let acc of prodInitialAccounts; let i = index" class="acc-cred-grid spacious" style="margin-bottom: 10px;">
+                        <input type="text" [(ngModel)]="acc.accountUsername" placeholder="👤 Tài khoản *" class="res-val-input" />
+                        <input type="text" [(ngModel)]="acc.accountPassword" placeholder="🔑 Mật khẩu *" class="res-val-input" />
+                        <input type="text" [(ngModel)]="acc.accountEmail" placeholder="📧 Email (tùy chọn)" class="res-val-input" />
+                        <input type="text" [(ngModel)]="acc.accountEmailPassword" placeholder="🔐 MK Email (tùy chọn)" class="res-val-input" />
+                        <button type="button" class="btn-res-del" (click)="removeInitialAccountRow(i)" title="Xóa dòng">✕</button>
+                      </div>
+                    </ng-container>
+
+                    <ng-template #initKeyBlock>
+                      <div class="modal-section-title">3️⃣ Nhập sẵn danh sách Key / Code (tùy chọn — mỗi dòng 1 mã)</div>
+                      <textarea
+                        [(ngModel)]="prodInitialAccountsText"
+                        rows="4"
+                        style="width: 100%; padding: 10px 12px; border: 1px solid var(--wg-border-input); border-radius: 8px; font-family: monospace; font-size: 13px;"
+                        placeholder="KEY-XXXX-YYYY-ZZZZ&#10;KEY-AAAA-BBBB-CCCC"></textarea>
+                    </ng-template>
+                  </div>
+                </div>
+
                 <div class="modal-footer-custom">
-                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showProductModal = false">Hủy</button>
-                  <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="saveProduct()">Lưu sản phẩm</button>
+                  <button type="button" class="btn-pill btn-pill-secondary" (click)="showProductModal = false">Hủy</button>
+                  <button type="button" class="btn-pill btn-pill-primary" (click)="saveProduct()">
+                    {{ editingProductId ? '💾 Cập nhật sản phẩm' : '✨ Tạo sản phẩm ngay' }}
+                  </button>
                 </div>
               </div>
             </div>
@@ -861,7 +1105,7 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
 
             <!-- Game Form Modal -->
             <div *ngIf="showGameModal" class="modal-backdrop-custom">
-              <div class="modal-card-custom">
+              <div class="modal-card-custom modal-lg">
                 <div class="modal-header-custom">
                   <h3>{{ editingGameId ? 'Chỉnh sửa Game #' + editingGameId : 'Thêm tựa Game mới' }}</h3>
                   <button class="btn-close-custom" (click)="showGameModal = false">✕</button>
@@ -993,7 +1237,13 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                 </thead>
                 <tbody>
                   <tr *ngFor="let g of paginateList(getFilteredGames(), 'games')">
-                    <td><img [src]="g.coverUrl || defaultCover" class="cell-thumb-sq" /></td>
+                    <td>
+                      <img
+                        [src]="getAdminGameCover(g)"
+                        referrerpolicy="no-referrer"
+                        (error)="onAdminGameCoverError($event, g.slug)"
+                        class="cell-thumb-sq" />
+                    </td>
                     <td>{{ g.id }}</td>
                     <td><strong>{{ g.name }}</strong></td>
                     <td>{{ g.publisher }}</td>
@@ -1348,7 +1598,7 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
 
             <!-- User Create / Edit Modal -->
             <div *ngIf="showUserModal" class="modal-backdrop-custom">
-              <div class="modal-card-custom">
+              <div class="modal-card-custom modal-lg">
                 <div class="modal-header-custom">
                   <h3>{{ editingUserId ? 'Chỉnh sửa tài khoản #' + editingUserId : 'Tạo tài khoản mới' }}</h3>
                   <button class="btn-close-custom" (click)="showUserModal = false">✕</button>
@@ -2829,64 +3079,129 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
       background: #ffffff;
       border-radius: 16px;
       width: 100%;
-      max-width: 600px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+      max-width: 680px;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 24px 54px rgba(15, 23, 42, 0.28);
       overflow: hidden;
+    }
+    .modal-card-custom.modal-lg {
+      max-width: 820px;
+      width: 94vw;
+    }
+    .modal-card-custom.modal-xl {
+      max-width: 1120px;
+      width: 96vw;
     }
     .modal-header-custom {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 16px 20px;
+      padding: 18px 24px;
       background: #f8fafc;
       border-bottom: 1px solid var(--wg-border);
+      flex-shrink: 0;
     }
     .modal-header-custom h3 {
-      font-size: 16px;
-      font-weight: 700;
+      font-size: 17px;
+      font-weight: 800;
     }
     .btn-close-custom {
-      background: none;
+      background: #e2e8f0;
       border: none;
-      font-size: 16px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 15px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #334155;
+      transition: background 0.15s ease;
+    }
+    .btn-close-custom:hover {
+      background: #cbd5e1;
     }
     .modal-body-custom {
-      padding: 20px;
-      max-height: 75vh;
+      padding: 22px 24px;
       overflow-y: auto;
+      flex: 1;
+    }
+    .modal-body-spacious {
+      padding: 22px 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      background: #f1f5f9;
+    }
+    .modal-section-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .modal-section-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 12px;
+      gap: 14px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px 16px;
     }
     .form-field {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 5px;
     }
     .form-field.full {
       grid-column: 1 / -1;
     }
+    .form-field.span-2 {
+      grid-column: span 2;
+    }
+    .form-field.span-3 {
+      grid-column: 1 / -1;
+    }
     .form-field label {
-      font-size: 12px;
-      font-weight: 600;
+      font-size: 12.5px;
+      font-weight: 700;
       color: var(--wg-ink-2);
     }
     .form-field input, .form-field select, .form-field textarea {
-      padding: 8px 10px;
+      padding: 9px 12px;
       border: 1px solid var(--wg-border-input);
-      border-radius: 6px;
-      font-size: 13px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      background: #ffffff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .form-field input:focus, .form-field select:focus, .form-field textarea:focus {
+      outline: none;
+      border-color: var(--wg-blue);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
     }
     .modal-footer-custom {
       display: flex;
       justify-content: flex-end;
-      gap: 8px;
-      padding: 14px 20px;
+      gap: 10px;
+      padding: 16px 24px;
       background: #f8fafc;
       border-top: 1px solid var(--wg-border);
+      flex-shrink: 0;
     }
     .font-emoji {
       font-size: 20px;
@@ -3366,6 +3681,326 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
       gap: 6px;
       align-items: center;
       margin-bottom: 6px;
+    }
+    .resource-row.spacious {
+      grid-template-columns: 200px 200px 1fr 38px;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .resource-row.spacious .res-key-select,
+    .resource-row.spacious .res-label-input,
+    .resource-row.spacious .res-val-input,
+    .acc-cred-grid.spacious .res-val-input {
+      height: 38px;
+      padding: 0 11px;
+      font-size: 13px;
+      border-radius: 8px;
+    }
+    .resource-row.spacious .btn-res-del,
+    .acc-cred-grid.spacious .btn-res-del {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+    }
+    .acc-cred-grid.spacious {
+      grid-template-columns: 1fr 1fr 1fr 1fr 38px;
+      gap: 10px;
+    }
+
+    /* ADMIN VISUAL CHARACTER/WEAPON PICKER & CUSTOM UPLOADER */
+    .avp-preview-box {
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #0f172a;
+      border: 1px solid rgba(99, 102, 241, 0.3);
+      color: #f8fafc;
+    }
+    .avp-preview-head {
+      font-size: 12px;
+      font-weight: 700;
+      color: #93c5fd;
+      margin-bottom: 10px;
+    }
+    .avp-chip-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .avp-chip-group:last-child {
+      margin-bottom: 0;
+    }
+    .avp-group-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: #cbd5e1;
+      white-space: nowrap;
+      padding-top: 8px;
+      min-width: 82px;
+    }
+    .avp-chips-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex: 1;
+    }
+    .avp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 10px;
+      background: #1e293b;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .avp-chip.missing {
+      border-color: rgba(245, 158, 11, 0.7);
+      background: rgba(120, 53, 15, 0.35);
+    }
+    .avp-chip img {
+      width: 36px;
+      height: 36px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #0b1120;
+      flex-shrink: 0;
+    }
+    .avp-chip-info {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+    }
+    .avp-chip-info strong {
+      font-size: 12.5px;
+      color: #f8fafc;
+    }
+    .avp-chip-info small {
+      font-size: 10.5px;
+      font-weight: 700;
+    }
+    .avp-chip-info small.st-auto { color: #38bdf8; }
+    .avp-chip-info small.st-custom { color: #4ade80; }
+    .avp-chip-info small.st-warn { color: #fbbf24; }
+    .avp-chip-upload,
+    .avp-chip-remove {
+      border: none;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+    }
+    .avp-chip-upload:hover { background: #2563eb; color: #ffffff; }
+    .avp-chip-remove:hover { background: #dc2626; color: #ffffff; }
+
+    .avp-picker-shell {
+      margin-top: 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      background: #f8fafc;
+      overflow: hidden;
+    }
+    .avp-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #eef2ff;
+      border-bottom: 1px solid #dbeafe;
+    }
+    .avp-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .avp-tab-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .avp-tab-btn.active {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: #ffffff;
+    }
+    .avp-right-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .avp-custom-uploader {
+      padding: 14px 16px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .avp-cu-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #0f172a;
+    }
+    .avp-cu-grid {
+      display: grid;
+      grid-template-columns: 180px 1fr 1.2fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .avp-mini-dropzone {
+      border: 2px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 8px 12px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #475569;
+      background: #f8fafc;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .avp-mini-dropzone:hover,
+    .avp-mini-dropzone.dragging {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .avp-mini-preview {
+      width: 34px;
+      height: 34px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+    .avp-cu-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .avp-picker-body {
+      padding: 12px 14px;
+    }
+    .avp-search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .avp-search-input {
+      flex: 1;
+      height: 36px;
+      padding: 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 13px;
+      background: #ffffff;
+    }
+    .avp-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .avp-load-more-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12px;
+      color: var(--wg-ink-3);
+    }
+    .avp-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .avp-card:hover {
+      border-color: #3b82f6;
+      background: #eff6ff;
+      transform: translateY(-1px);
+    }
+    .avp-card.selected {
+      border-color: #2563eb;
+      background: #dbeafe;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    }
+    .avp-card img {
+      width: 40px;
+      height: 40px;
+      border-radius: 7px;
+      object-fit: cover;
+      background: #0f172a;
+      flex-shrink: 0;
+    }
+    .avp-card.skin-card img {
+      object-fit: contain;
+      padding: 3px;
+    }
+    .avp-card-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #0f172a;
+      line-height: 1.25;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .avp-card-tick {
+      position: absolute;
+      top: 4px;
+      right: 5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (max-width: 900px) {
+      .form-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .avp-cu-grid { grid-template-columns: 1fr; }
+      .resource-row.spacious { grid-template-columns: 1fr 1fr; }
+      .acc-cred-grid.spacious { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 600px) {
+      .form-grid-3 { grid-template-columns: 1fr; }
+      .form-field.span-2 { grid-column: auto; }
     }
     .res-key-select,
     .res-label-input,
@@ -3860,12 +4495,29 @@ export class AdminComponent implements OnInit {
     private couponService: CouponApiService,
     private ticketService: TicketApiService,
     private orderService: OrderService,
+    private visualAssetService: VisualAssetApiService,
     private toast: ToastService,
     private router: Router
   ) {}
 
+  // Admin Visual Character/Weapon Picker + Custom Image Uploader State
+  adminPickerTab: 'character' | 'weapon' = 'character';
+  adminPickerSearch = '';
+  adminPickerLimit = 60;
+  adminPickerLoading = false;
+  showAdminVisualPicker = true;
+  adminCharSuggestions: FacetVisualInfo[] = [];
+  adminWeaponSuggestions: FacetVisualInfo[] = [];
+  showCustomVisualForm = false;
+  customVisualKind: 'CHARACTER' | 'WEAPON' = 'CHARACTER';
+  customVisualName = '';
+  customVisualImageUrl = '';
+  uploadingCustomVisual = false;
+  isDraggingCustomVisual = false;
+
   ngOnInit(): void {
     this.refreshAllData();
+    this.visualAssetService.loadAllCustomAssets().subscribe();
     this.settings = this.loadSettings();
     this.gameService.checkHealth().pipe(catchError(() => of(null))).subscribe(res => {
       this.backendOnline = res?.data?.status === 'UP';
@@ -4621,7 +5273,12 @@ export class AdminComponent implements OnInit {
     this.prodResources = [];
     this.prodInitialAccounts = [];
     this.prodInitialAccountsText = '';
+    this.adminPickerTab = this.isSelectedProductGameHideCharacters() ? 'weapon' : 'character';
+    this.adminPickerSearch = '';
+    this.adminPickerLimit = 60;
+    this.showCustomVisualForm = false;
     this.showProductModal = true;
+    this.loadAdminVisualSuggestions();
   }
 
   editProduct(p: ProductResponse): void {
@@ -4649,7 +5306,287 @@ export class AdminComponent implements OnInit {
     }));
     this.prodInitialAccounts = [];
     this.prodInitialAccountsText = '';
+    this.adminPickerTab = this.isSelectedProductGameHideCharacters() ? 'weapon' : 'character';
+    this.adminPickerSearch = '';
+    this.adminPickerLimit = 60;
+    this.showCustomVisualForm = false;
     this.showProductModal = true;
+    this.loadAdminVisualSuggestions();
+  }
+
+  getSelectedProductGameSlug(): string {
+    return this.games.find(g => g.id === this.prodForm.gameId)?.slug || '';
+  }
+
+  isSelectedProductGameHideWeapons(): boolean {
+    return !!getGameFilterMeta(this.getSelectedProductGameSlug()).hideWeapons;
+  }
+
+  isSelectedProductGameHideCharacters(): boolean {
+    return !!getGameFilterMeta(this.getSelectedProductGameSlug()).hideCharacters;
+  }
+
+  onProductGameChange(): void {
+    if (this.isSelectedProductGameHideCharacters()) {
+      this.adminPickerTab = 'weapon';
+    } else if (this.isSelectedProductGameHideWeapons()) {
+      this.adminPickerTab = 'character';
+    }
+    this.adminPickerSearch = '';
+    this.adminPickerLimit = 60;
+    this.loadAdminVisualSuggestions();
+  }
+
+  loadAdminVisualSuggestions(): void {
+    const targetGameId = this.prodForm.gameId;
+    const slug = this.getSelectedProductGameSlug();
+    if (!targetGameId || !slug) {
+      this.adminCharSuggestions = [];
+      this.adminWeaponSuggestions = [];
+      return;
+    }
+    this.adminPickerLoading = true;
+
+    const dbFacetsPromise = new Promise<{ characters: string[]; weapons: string[] }>(resolve => {
+      this.productService.getResourceFacets(targetGameId)
+        .pipe(catchError(() => of(null)))
+        .subscribe(res => resolve({
+          characters: res?.data?.characters || [],
+          weapons: res?.data?.weapons || []
+        }));
+    });
+
+    const mergeWithDbFirst = (
+      dbNames: string[],
+      catalogItems: FacetVisualInfo[],
+      kind: 'character' | 'weapon'
+    ): FacetVisualInfo[] => {
+      const seen = new Set<string>();
+      const merged: FacetVisualInfo[] = [];
+
+      // 1. Nhân vật / Vũ khí đã có trong Database của game này (ưu tiên lên đầu)
+      for (const rawName of dbNames) {
+        const name = (rawName || '').trim();
+        const k = normalizeVisualKey(name);
+        if (!name || !k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(resolveFacetVisual(name, kind, slug));
+      }
+
+      // 2. Bổ sung từ kho ảnh tùy chỉnh DB + CDN chuẩn + Live API của game
+      for (const item of catalogItems) {
+        const k = normalizeVisualKey(item.name);
+        if (!k || seen.has(k)) continue;
+        seen.add(k);
+        merged.push(item);
+      }
+      return merged;
+    };
+
+    Promise.all([
+      dbFacetsPromise,
+      loadCatalogSuggestionsForGame(slug, 'character'),
+      loadCatalogSuggestionsForGame(slug, 'weapon')
+    ]).then(([dbFacets, catalogChars, catalogWeapons]) => {
+      if (this.prodForm.gameId !== targetGameId) return;
+      const hideWeapons = this.isSelectedProductGameHideWeapons();
+      const hideChars = this.isSelectedProductGameHideCharacters();
+      this.adminCharSuggestions = hideChars
+        ? []
+        : mergeWithDbFirst(dbFacets.characters, catalogChars, 'character');
+      this.adminWeaponSuggestions = hideWeapons
+        ? []
+        : mergeWithDbFirst(dbFacets.weapons, catalogWeapons, 'weapon');
+      this.adminPickerLoading = false;
+    }).catch(() => {
+      if (this.prodForm.gameId !== targetGameId) return;
+      this.adminPickerLoading = false;
+    });
+  }
+
+  private getAdminFilteredSuggestionList(kind: 'character' | 'weapon'): FacetVisualInfo[] {
+    const list = kind === 'character' ? this.adminCharSuggestions : this.adminWeaponSuggestions;
+    const kw = this.adminPickerSearch.trim().toLowerCase();
+    if (!kw) return list;
+    return list.filter(i => i.name.toLowerCase().includes(kw));
+  }
+
+  getAdminFilteredSuggestionCount(kind: 'character' | 'weapon'): number {
+    return this.getAdminFilteredSuggestionList(kind).length;
+  }
+
+  getAdminSuggestions(kind: 'character' | 'weapon'): FacetVisualInfo[] {
+    const filtered = this.getAdminFilteredSuggestionList(kind);
+    return filtered.slice(0, this.adminPickerLimit);
+  }
+
+  getProductResourceTokens(kind: 'character' | 'weapon'): FacetVisualInfo[] {
+    const targetKey = kind === 'character' ? 'characters' : 'weapons';
+    const slug = this.getSelectedProductGameSlug();
+    const seen = new Set<string>();
+    const out: FacetVisualInfo[] = [];
+    for (const r of this.prodResources) {
+      if (r.key !== targetKey || !r.value) continue;
+      const parts = r.value.split(/[,;|]/).map(s => s.trim()).filter(Boolean);
+      for (const token of parts) {
+        const k = token.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(resolveFacetVisual(token, kind, slug));
+      }
+    }
+    return out;
+  }
+
+  isTokenInProductResource(kind: 'character' | 'weapon', name: string): boolean {
+    const targetKey = kind === 'character' ? 'characters' : 'weapons';
+    const targetNorm = normalizeVisualKey(name);
+    for (const r of this.prodResources) {
+      if (r.key !== targetKey || !r.value) continue;
+      const parts = r.value.split(/[,;|]/).map(s => s.trim()).filter(Boolean);
+      if (parts.some(p => normalizeVisualKey(p) === targetNorm || p.toLowerCase() === name.toLowerCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  toggleSuggestionInProductResource(kind: 'character' | 'weapon', name: string): void {
+    const targetKey = kind === 'character' ? 'characters' : 'weapons';
+    let row = this.prodResources.find(r => r.key === targetKey);
+    if (!row) {
+      row = {
+        key: targetKey,
+        label: kind === 'character' ? 'Nhân vật 5 sao' : 'Vũ khí / Kiếm 5 sao',
+        value: '',
+        sortOrder: this.prodResources.length + 1
+      };
+      this.prodResources.unshift(row);
+    }
+
+    const parts = (row.value || '').split(/[,;|]/).map(s => s.trim()).filter(Boolean);
+    const targetNorm = normalizeVisualKey(name);
+    const idx = parts.findIndex(p => normalizeVisualKey(p) === targetNorm || p.toLowerCase() === name.toLowerCase());
+    if (idx >= 0) {
+      parts.splice(idx, 1);
+    } else {
+      parts.push(name);
+    }
+    row.value = parts.join(', ');
+  }
+
+  openCustomVisualUploader(kind: 'CHARACTER' | 'WEAPON', prefillName = ''): void {
+    this.customVisualKind = kind;
+    this.customVisualName = prefillName;
+    this.customVisualImageUrl = '';
+    this.isDraggingCustomVisual = false;
+    this.uploadingCustomVisual = false;
+    this.showCustomVisualForm = true;
+  }
+
+  onCustomVisualDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingCustomVisual = true;
+  }
+
+  onCustomVisualDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingCustomVisual = false;
+  }
+
+  onCustomVisualDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingCustomVisual = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) this.handleCustomVisualFile(file);
+  }
+
+  onCustomVisualFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) this.handleCustomVisualFile(file);
+    input.value = '';
+  }
+
+  private handleCustomVisualFile(file: File): void {
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      this.toast.error('Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.toast.error('Kích thước ảnh không được vượt quá 5MB.');
+      return;
+    }
+    this.uploadingCustomVisual = true;
+    this.gameService.uploadGameImage(file).subscribe({
+      next: res => {
+        this.uploadingCustomVisual = false;
+        this.customVisualImageUrl = res.data.url;
+        this.toast.success('Đã tải ảnh lên! Bấm "Lưu ảnh & Gắn vào kho" để áp dụng.');
+      },
+      error: err => {
+        this.uploadingCustomVisual = false;
+        this.toast.error(err?.message || 'Lỗi khi tải ảnh lên máy chủ.');
+      }
+    });
+  }
+
+  saveCustomVisualAsset(): void {
+    const slug = this.getSelectedProductGameSlug();
+    const itemName = this.customVisualName.trim();
+    if (!slug) {
+      this.toast.error('Vui lòng chọn Game trước khi lưu ảnh.');
+      return;
+    }
+    if (!itemName || !this.customVisualImageUrl) {
+      this.toast.error('Vui lòng nhập tên nhân vật/vũ khí và tải ảnh lên.');
+      return;
+    }
+    this.visualAssetService.upsertAsset({
+      gameSlug: slug,
+      assetKind: this.customVisualKind,
+      itemName,
+      imageUrl: this.customVisualImageUrl
+    }).subscribe({
+      next: () => {
+        this.toast.success(`Đã lưu ảnh riêng cho "${itemName}"!`);
+        const kindLower = this.customVisualKind === 'WEAPON' ? 'weapon' : 'character';
+        if (!this.isTokenInProductResource(kindLower, itemName)) {
+          this.toggleSuggestionInProductResource(kindLower, itemName);
+        }
+        this.showCustomVisualForm = false;
+        this.customVisualName = '';
+        this.customVisualImageUrl = '';
+        this.loadAdminVisualSuggestions();
+      },
+      error: err => {
+        this.toast.error(err?.error?.message || err?.message || 'Không thể lưu ảnh tùy chỉnh.');
+      }
+    });
+  }
+
+  onAdminVisualImgError(event: Event, fallbackUrl: string): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && img.src !== fallbackUrl) {
+      img.src = fallbackUrl;
+    }
+  }
+
+  getAdminGameCover(g: GameResponse): string {
+    return resolveGameCoverUrl(g.slug, g.coverUrl, this.defaultCover);
+  }
+
+  onAdminGameCoverError(event: Event, slug?: string): void {
+    const img = event.target as HTMLImageElement | null;
+    if (!img) return;
+    const fallback = getGameCoverFallback(slug, this.defaultCover);
+    if (img.src !== fallback && !img.src.endsWith(fallback)) {
+      img.src = fallback;
+    }
   }
 
   applyResourcePreset(preset: 'REROLL' | 'ENDGAME'): void {

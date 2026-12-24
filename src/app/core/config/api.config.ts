@@ -16,6 +16,7 @@ export const API_CONFIG = {
     walletTopup: '/wallet/topup',
     payments: '/payments',
     tickets: '/tickets',
+    visualAssets: '/visual-assets',
     adminGames: '/admin/games',
     adminCategories: '/admin/categories',
     adminProducts: '/admin/products',
@@ -23,7 +24,8 @@ export const API_CONFIG = {
     adminOrders: '/admin/orders',
     adminUsers: '/admin/users',
     adminInventory: '/admin/inventory',
-    adminTickets: '/admin/tickets'
+    adminTickets: '/admin/tickets',
+    adminVisualAssets: '/admin/visual-assets'
   },
   timeoutMs: 5000
 };

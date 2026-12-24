@@ -121,6 +121,19 @@ CREATE TABLE IF NOT EXISTS product_resources (
   INDEX idx_pr_key_value (resource_key, resource_value(191))
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS visual_catalog_assets (
+  asset_id       BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  game_slug      VARCHAR(120) NOT NULL,
+  asset_kind     ENUM('CHARACTER','WEAPON') NOT NULL,
+  item_name      VARCHAR(160) NOT NULL,
+  normalized_key VARCHAR(160) NOT NULL,
+  image_url      VARCHAR(600) NOT NULL,
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_visual_asset (game_slug, asset_kind, normalized_key),
+  INDEX idx_visual_asset_game (game_slug, asset_kind)
+) ENGINE=InnoDB;
+
 -- 3. Shopping cart
 CREATE TABLE IF NOT EXISTS carts (
   cart_id       BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -440,12 +453,16 @@ INSERT IGNORE INTO user_roles (user_id, role_id)
 SELECT u.user_id, r.role_id FROM users u JOIN roles r ON r.role_code = 'CUSTOMER'
 WHERE u.email IN ('nguyenvana@example.com','tranthib@example.com','leminhc@example.com','phamhoangd@example.com','dothaoe@example.com');
 
--- 3. GAMES (12 games)
+-- 3. GAMES (16 games)
 INSERT INTO games (game_name, slug, publisher, description, cover_url, game_status) VALUES
 ('Genshin Impact', 'genshin-impact', 'HoYoverse', 'Game hành động phiêu lưu thế giới mở.', '/images/games/genshin-impact.png', 'ACTIVE'),
 ('Zenless Zone Zero', 'zenless-zone-zero', 'HoYoverse', 'Game hành động nhập vai đô thị.', '/images/games/zenless-zone-zero.png', 'ACTIVE'),
 ('Honkai: Star Rail', 'honkai-star-rail', 'HoYoverse', 'Game nhập vai chiến thuật theo lượt bối cảnh vũ trụ.', '/images/games/honkai-star-rail.png', 'ACTIVE'),
 ('Wuthering Waves', 'wuthering-waves', 'Kuro Games', 'Game hành động thế giới mở nhịp độ nhanh.', '/images/games/wuthering-waves.png', 'ACTIVE'),
+('Arknights: Endfield', 'arknights-endfield', 'Gryphline', 'Game nhập vai hành động thời gian thực 3D kết hợp xây dựng căn cứ thế giới Talos-II.', '/images/games/endfield.png', 'ACTIVE'),
+('Blue Archive', 'blue-archive', 'Nexon Games', 'Game nhập vai chiến thuật gacha học đường nổi tiếng tại thành phố Kivotos.', 'https://schaledb.com/images/student/icon/10010.webp', 'ACTIVE'),
+('Honkai Impact 3rd', 'honkai-impact-3rd', 'HoYoverse', 'Game hành động chặt chém 3D tốc độ cao với dàn Valkyrie huyền thoại.', 'https://static.wikia.nocookie.net/honkaiimpact3_gamepedia_en/images/f/f3/Herrscher_of_Finality_%28Thumbnail%29.png', 'ACTIVE'),
+('Punishing: Gray Raven', 'punishing-gray-raven', 'Kuro Games', 'Game hành động sci-fi chặt chém cực mượt với hệ thống Construct.', 'https://static.wikitide.net/pgrwiki/8/8e/Character-CrimsonWeave-Portrait.png', 'ACTIVE'),
 ('VALORANT', 'valorant', 'Riot Games', 'Game bắn súng chiến thuật 5v5.', '/images/games/valorant.png', 'ACTIVE'),
 ('League of Legends', 'league-of-legends', 'Riot Games', 'Game MOBA 5v5 huyền thoại.', '/images/games/league-of-legends.png', 'ACTIVE'),
 ('Elden Ring', 'elden-ring', 'FromSoftware', 'Game hành động nhập vai thế giới mở đạt GOTY.', '/images/games/elden-ring.png', 'ACTIVE'),
@@ -457,6 +474,7 @@ INSERT INTO games (game_name, slug, publisher, description, cover_url, game_stat
 ON DUPLICATE KEY UPDATE
   game_name = VALUES(game_name),
   publisher = VALUES(publisher),
+  description = VALUES(description),
   cover_url = VALUES(cover_url),
   game_status = VALUES(game_status);
 
@@ -786,7 +804,82 @@ INSERT INTO products (
 ((SELECT game_id FROM games WHERE slug = 'genshin-impact'), (SELECT category_id FROM product_categories WHERE slug = 'vat-pham-in-game'),
  'GEN-CODE-002', 'Code Gói Nạp 6480 Đá Sáng Thế Genshin Impact (Global)', 'genshin-6480-genesis-code', 'ITEM_CODE',
  'PC/Mobile', 'GLOBAL', 'All', 'Mã nạp trực tiếp 6480 Đá Sáng Thế (nhân đôi lần đầu thành 12,960 đá).',
- JSON_OBJECT('currency', 'Genesis Crystals', 'amount', 6480), 2190000.00, 1890000.00, 'ACTIVE')
+ JSON_OBJECT('currency', 'Genesis Crystals', 'amount', 6480), 2190000.00, 1890000.00, 'ACTIVE'),
+
+-- ============================================================
+-- TÀI KHOẢN MỞ RỘNG CHO 4 GAME MỚI + BỔ SUNG FGO / WUWA / GENSHIN / HSR
+-- ============================================================
+-- Arknights: Endfield (3)
+((SELECT game_id FROM games WHERE slug = 'arknights-endfield'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-reroll'),
+ 'EF-RR-001', 'Acc Reroll Arknights: Endfield - 32,000 Oroberyl + 45 Vé Quay', 'endfield-reroll-32k-oroberyl', 'ACCOUNT',
+ 'PC/Mobile', 'ASIA', 'Asia', 'Tài khoản khởi đầu Talos-II trắng thông tin, sẵn 32k Oroberyl roll banner ra mắt.',
+ JSON_OBJECT('level', 8, 'oroberyl', 32000, 'pulls', 45), 115000.00, 89000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'arknights-endfield'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-game'),
+ 'EF-ACC-001', 'Acc Endfield Lv45 - Laevatain + Perlica + Chen Qianyu + Vũ Khí Trấn', 'endfield-lv45-laevatain-perlica', 'ACCOUNT',
+ 'PC/Mobile', 'ASIA', 'Asia', 'Đội hình 6 sao mở đầu siêu mạnh, căn cứ sản xuất AIC tự động hóa gần tối đa.',
+ JSON_OBJECT('level', 45, 'oroberyl', 9600), 690000.00, 589000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'arknights-endfield'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'EF-ACC-002', 'Acc Endfield Lv60 VIP - Full Đội Hình 6★ (Laevatain, Yvonne, Gilberta, Ember)', 'endfield-lv60-vip-full6star', 'ACCOUNT',
+ 'PC/Mobile', 'ASIA', 'Asia', 'Acc endgame VIP sở hữu đủ 6 Operator 6 sao kèm vũ khí trấn và 18,500 Oroberyl.',
+ JSON_OBJECT('level', 60, 'oroberyl', 18500), 1650000.00, 1450000.00, 'ACTIVE'),
+
+-- Blue Archive (3)
+((SELECT game_id FROM games WHERE slug = 'blue-archive'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-reroll'),
+ 'BA-RR-001', 'Acc Reroll Blue Archive Global - 72,000 Pyroxene + 60 Vé Quay', 'blue-archive-reroll-72k-pyro', 'ACCOUNT',
+ 'Mobile', 'GLOBAL', 'Asia', 'Acc reroll siêu tích Pyroxene (đủ 3 spark), chưa cày Story & MomoTalk.',
+ JSON_OBJECT('level', 10, 'pyroxene', 72000, 'pulls', 60), 140000.00, 109000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'blue-archive'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-game'),
+ 'BA-ACC-001', 'Acc Blue Archive Lv82 - Mika + Shiroko Terror + Hoshino Armed + Himari', 'blue-archive-lv82-mika-shiroko', 'ACCOUNT',
+ 'Mobile', 'GLOBAL', 'Asia', 'Đủ dàn Fest Limited mạnh nhất (Mika, Kuroko, Hoshino Armed), clear Insane/Torment dễ dàng.',
+ JSON_OBJECT('level', 82, 'pyroxene', 24000), 790000.00, 689000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'blue-archive'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'BA-ACC-002', 'Acc Blue Archive Lv90 VIP - Full Fest Limited + Kisaki + Ako + Dress Hina', 'blue-archive-lv90-vip-full-fest', 'ACCOUNT',
+ 'Mobile', 'GLOBAL', 'Asia', 'Acc top server Lv90, đủ toàn bộ học sinh Fest & Support meta UE50, sẵn 36k Pyroxene.',
+ JSON_OBJECT('level', 90, 'pyroxene', 36000), 1790000.00, 1550000.00, 'ACTIVE'),
+
+-- Honkai Impact 3rd (2)
+((SELECT game_id FROM games WHERE slug = 'honkai-impact-3rd'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-reroll'),
+ 'HI3-RR-001', 'Acc Reroll Honkai Impact 3rd SEA - 48,000 Crystals + 35 Thẻ Tiếp Tế', 'hi3-reroll-48k-crystals', 'ACCOUNT',
+ 'PC/Mobile', 'SEA', 'SEA', 'Acc khởi đầu sạch sẽ, sẵn 48k Pha Lê roll Fullset Valkyrie Phần 2.',
+ JSON_OBJECT('level', 20, 'crystals', 48000), 150000.00, 119000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'honkai-impact-3rd'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'HI3-ACC-001', 'Acc HI3 Lv88 VIP - Bộ 3 Herrscher (Finality, Origin, Truth) + Songque + Thelema Fullset', 'hi3-lv88-vip-herrscher-part2', 'ACCOUNT',
+ 'PC/Mobile', 'SEA', 'SEA', 'Acc endgame trụ Sen Đỏ / Nirvana, full vũ khí trấn PRI-ARM & vết thánh chuẩn.',
+ JSON_OBJECT('level', 88, 'crystals', 14500), 1450000.00, 1280000.00, 'ACTIVE'),
+
+-- Punishing: Gray Raven (2)
+((SELECT game_id FROM games WHERE slug = 'punishing-gray-raven'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-reroll'),
+ 'PGR-RR-001', 'Acc Reroll PGR Global - 35,000 Black Cards + 25 Vé Vàng', 'pgr-reroll-35k-bc', 'ACCOUNT',
+ 'PC/Mobile', 'GLOBAL', 'Asia-Pacific', 'Acc khởi đầu sạch 100%, đủ Black Cards lấy Construct S + vũ khí 6 sao trấn.',
+ JSON_OBJECT('level', 15, 'bc', 35000), 130000.00, 99000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'punishing-gray-raven'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'PGR-ACC-001', 'Acc PGR Lv112 VIP - Alpha Crimson Weave SS + Bianca Stigmata + Lamia + Qu Shukra', 'pgr-lv112-vip-alpha-cw', 'ACCOUNT',
+ 'PC/Mobile', 'GLOBAL', 'Asia-Pacific', 'Đủ 4 team nguyên tố meta (Lôi, Vật Lý, Ám, Băng) đều có vũ khí 6★ trấn + CUB.',
+ JSON_OBJECT('level', 112, 'bc', 16200), 1350000.00, 1190000.00, 'ACTIVE'),
+
+-- Bổ sung thêm acc FGO (3) để bảng chọn Servant cực phong phú như ảnh mẫu
+((SELECT game_id FROM games WHERE slug = 'fate-grand-order'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-game'),
+ 'FGO-ACC-002', 'Acc FGO JP - Jeanne d''Arc (Alter) + Gilgamesh + Merlin + Scáthach-Skadi', 'fgo-jp-jalter-gilgamesh-merlin', 'ACCOUNT',
+ 'Mobile', 'JP', 'JP', 'Acc FGO chuẩn đội hình Buster & Quick, sẵn 1,100 Saint Quartz & 45 vé quay.',
+ JSON_OBJECT('sq', 1100, 'ssr', 12), 590000.00, 499000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'fate-grand-order'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'FGO-ACC-003', 'Acc FGO JP VIP - Space Ishtar + Arjuna (Alter) + Kama + Mordred + Ozymandias', 'fgo-jp-vip-spishtar-arjuna', 'ACCOUNT',
+ 'Mobile', 'JP', 'JP', 'Full dàn DPS đa hệ farm 3-turn siêu tốc, kèm Castoria & Oberon, 920 SQ.',
+ JSON_OBJECT('sq', 920, 'ssr', 28), 1490000.00, 1290000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'fate-grand-order'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-game'),
+ 'FGO-ACC-004', 'Acc FGO NA - Altria Pendragon + Ishtar + Karna + Zhuge Liang (Waver) + Tamamo', 'fgo-na-altria-ishtar-waver', 'ACCOUNT',
+ 'Mobile', 'GLOBAL', 'NA', 'Tài khoản server NA tiếng Anh, có sẵn Waver + Tamamo + Edmond Dantès, 680 SQ.',
+ JSON_OBJECT('sq', 680, 'ssr', 14), 680000.00, 579000.00, 'ACTIVE'),
+
+-- Bổ sung thêm 2 acc hot cho Genshin & Wuthering Waves
+((SELECT game_id FROM games WHERE slug = 'genshin-impact'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'GEN-ACC-010', 'Acc Genshin AR58 - Furina C2 + Neuvillette + Kazuha + Raiden + 22,000 Gems', 'genshin-ar58-furina-c2-22k', 'ACCOUNT',
+ 'PC/Mobile', 'ASIA', 'Asia', 'Furina C2 gánh mọi đội hình, đi kèm Neuvillette & Raiden, còn sẵn 22,000 Nguyên Thạch.',
+ JSON_OBJECT('ar', 58, 'primogems', 22000), 1490000.00, 1290000.00, 'ACTIVE'),
+((SELECT game_id FROM games WHERE slug = 'wuthering-waves'), (SELECT category_id FROM product_categories WHERE slug = 'tai-khoan-vip-endgame'),
+ 'WW-ACC-009', 'Acc WuWa UL63 - Carlotta S2 + Camellya + Shorekeeper + 28,000 Astrite', 'wuwa-ul63-carlotta-s2-28k', 'ACCOUNT',
+ 'PC/Mobile', 'SEA', 'SEA', 'Carlotta S2 + trấn The Last Dance kèm Camellya + Red Spring, còn dư 28k Astrite.',
+ JSON_OBJECT('union_level', 63, 'astrite', 28000), 1590000.00, 1390000.00, 'ACTIVE')
 ON DUPLICATE KEY UPDATE
   product_name = VALUES(product_name),
   price = VALUES(price),
@@ -1078,10 +1171,180 @@ FROM (
   -- Azur Lane (2)
   UNION ALL SELECT 'AL-RR-001', 'gems', 'Gems', '2,500', 2500, 0
   UNION ALL SELECT 'AL-RR-001', 'pulls', 'Wisdom Cubes', '600 Cubes', 600, 1
+  UNION ALL SELECT 'AL-RR-001', 'map_progress', 'Tiến trình Map', 'Chapter 1-1 (Reroll)', 5, 2
+  UNION ALL SELECT 'AL-RR-001', 'pity', 'UR Pity', '0/200 (Sẵn 3 lượt Spark)', 0, 3
 
   UNION ALL SELECT 'AL-ACC-001', 'characters', 'Tàu UR nổi bật', 'New Jersey, Shinano, Musashi, Ulrich von Hutten, Vanguard', 5, 0
-  UNION ALL SELECT 'AL-ACC-001', 'gems', 'Gems', '4,200', 4200, 1
-  UNION ALL SELECT 'AL-ACC-001', 'level', 'Commander Level', 'Lv 110', 110, 2
+  UNION ALL SELECT 'AL-ACC-001', 'weapons', 'Trang bị UR', 'Twin 457mm Mk A, Wyvern, Tenrai', 3, 1
+  UNION ALL SELECT 'AL-ACC-001', 'gems', 'Gems', '4,200', 4200, 2
+  UNION ALL SELECT 'AL-ACC-001', 'pulls', 'Wisdom Cubes', '380 Cubes', 380, 3
+  UNION ALL SELECT 'AL-ACC-001', 'level', 'Commander Level', 'Lv 110', 110, 4
+  UNION ALL SELECT 'AL-ACC-001', 'map_progress', 'Tiến trình Map', '96% (Clear W15)', 96, 5
+
+  -- ===== TÀI NGUYÊN ĐẦY ĐỦ CHO 4 GAME MỚI + CÁC ACC BỔ SUNG =====
+  -- Arknights: Endfield (3)
+  UNION ALL SELECT 'EF-RR-001', 'gems', 'Oroberyl (Gems)', '32,000', 32000, 0
+  UNION ALL SELECT 'EF-RR-001', 'pulls', 'Vé Headhunting', '45 vé', 45, 1
+  UNION ALL SELECT 'EF-RR-001', 'level', 'Authority Level', 'Lv 8', 8, 2
+  UNION ALL SELECT 'EF-RR-001', 'map_progress', 'Tiến trình Talos-II', '6% (Reroll sạch)', 6, 3
+  UNION ALL SELECT 'EF-RR-001', 'pity', 'Pity Banner', '0/80 (Trắng thông tin)', 0, 4
+
+  UNION ALL SELECT 'EF-ACC-001', 'characters', 'Operator Endfield 6★', 'Laevatain, Perlica, Chen Qianyu, Ember', 4, 0
+  UNION ALL SELECT 'EF-ACC-001', 'weapons', 'Vũ khí 6★', 'Forgeborn Scathe, Thermite Cutter, Grand Vision', 3, 1
+  UNION ALL SELECT 'EF-ACC-001', 'gems', 'Oroberyl (Gems)', '9,600', 9600, 2
+  UNION ALL SELECT 'EF-ACC-001', 'pulls', 'Vé Headhunting', '18 vé', 18, 3
+  UNION ALL SELECT 'EF-ACC-001', 'level', 'Authority Level', 'Lv 45', 45, 4
+  UNION ALL SELECT 'EF-ACC-001', 'map_progress', 'Tiến trình Talos-II', '78% Valley IV', 78, 5
+  UNION ALL SELECT 'EF-ACC-001', 'pity', 'Pity Banner', '42/80 (Có bảo hiểm)', 42, 6
+
+  UNION ALL SELECT 'EF-ACC-002', 'characters', 'Operator Endfield 6★', 'Laevatain, Yvonne, Gilberta, Ember, Perlica, Chen Qianyu', 6, 0
+  UNION ALL SELECT 'EF-ACC-002', 'weapons', 'Vũ khí 6★', 'Forgeborn Scathe, Artzy Tyrannical, Delivery Guaranteed, Thermite Cutter', 4, 1
+  UNION ALL SELECT 'EF-ACC-002', 'gems', 'Oroberyl (Gems)', '18,500', 18500, 2
+  UNION ALL SELECT 'EF-ACC-002', 'pulls', 'Vé Headhunting', '35 vé', 35, 3
+  UNION ALL SELECT 'EF-ACC-002', 'level', 'Authority Level', 'Lv 60', 60, 4
+  UNION ALL SELECT 'EF-ACC-002', 'map_progress', 'Tiến trình Talos-II', '95% toàn bản đồ', 95, 5
+  UNION ALL SELECT 'EF-ACC-002', 'pity', 'Pity Banner', '55/80 (Có bảo hiểm)', 55, 6
+
+  -- Blue Archive (3)
+  UNION ALL SELECT 'BA-RR-001', 'gems', 'Pyroxene (Gems)', '72,000', 72000, 0
+  UNION ALL SELECT 'BA-RR-001', 'pulls', 'Vé Recruit 10x', '60 vé (Đủ 3 Spark)', 60, 1
+  UNION ALL SELECT 'BA-RR-001', 'level', 'Sensei Level', 'Lv 10', 10, 2
+  UNION ALL SELECT 'BA-RR-001', 'map_progress', 'Tiến trình Mission', '3% (Chưa đọc Story)', 3, 3
+  UNION ALL SELECT 'BA-RR-001', 'pity', 'Spark Status', 'Sẵn 72k Pyro (3x Spark)', 72000, 4
+
+  UNION ALL SELECT 'BA-ACC-001', 'characters', 'Học sinh 3★ Meta', 'Mika, Shiroko Terror, Hoshino Armed, Himari, Ako', 5, 0
+  UNION ALL SELECT 'BA-ACC-001', 'weapons', 'Vũ khí Độc Quyền (UE)', 'Quis ut Deus (UE50), White Fang 465 (UE50), Eye of Horus (UE40)', 3, 1
+  UNION ALL SELECT 'BA-ACC-001', 'gems', 'Pyroxene (Gems)', '24,000', 24000, 2
+  UNION ALL SELECT 'BA-ACC-001', 'pulls', 'Vé Recruit', '30 vé', 30, 3
+  UNION ALL SELECT 'BA-ACC-001', 'level', 'Sensei Level', 'Lv 82', 82, 4
+  UNION ALL SELECT 'BA-ACC-001', 'map_progress', 'Tiến trình Mission', '88% (Clear Raid Insane)', 88, 5
+
+  UNION ALL SELECT 'BA-ACC-002', 'characters', 'Học sinh 3★ Meta', 'Mika, Shiroko Terror, Hoshino Armed, Dress Hina, Kisaki, Himari, Ako, Wakamo', 8, 0
+  UNION ALL SELECT 'BA-ACC-002', 'weapons', 'Vũ khí Độc Quyền (UE)', 'Quis ut Deus (UE50), Destroyer (UE50), White Fang 465 (UE50), Crimson Calamity (UE50)', 4, 1
+  UNION ALL SELECT 'BA-ACC-002', 'gems', 'Pyroxene (Gems)', '36,000', 36000, 2
+  UNION ALL SELECT 'BA-ACC-002', 'pulls', 'Vé Recruit', '50 vé', 50, 3
+  UNION ALL SELECT 'BA-ACC-002', 'level', 'Sensei Level', 'Lv 90 (Max)', 90, 4
+  UNION ALL SELECT 'BA-ACC-002', 'map_progress', 'Tiến trình Mission', '100% (Clear Torment)', 100, 5
+
+  -- Honkai Impact 3rd (2)
+  UNION ALL SELECT 'HI3-RR-001', 'gems', 'Crystals (Pha Lê)', '48,000', 48000, 0
+  UNION ALL SELECT 'HI3-RR-001', 'pulls', 'Thẻ Tiếp Tế', '35 thẻ', 35, 1
+  UNION ALL SELECT 'HI3-RR-001', 'level', 'Captain Level', 'Lv 20', 20, 2
+  UNION ALL SELECT 'HI3-RR-001', 'map_progress', 'Tiến trình Story', '5% (Reroll trắng)', 5, 3
+
+  UNION ALL SELECT 'HI3-ACC-001', 'characters', 'Valkyrie Rank S', 'Herrscher of Finality, Herrscher of Origin, Herrscher of Truth, Songque, Thelema, Senadina', 6, 0
+  UNION ALL SELECT 'HI3-ACC-001', 'weapons', 'Vũ khí PRI-ARM Trấn', 'Domain of Genesis, Domain of Unity, Domain of Ascension, Purge of Ten Faces, Banquet Rose', 5, 1
+  UNION ALL SELECT 'HI3-ACC-001', 'gems', 'Crystals (Pha Lê)', '14,500', 14500, 2
+  UNION ALL SELECT 'HI3-ACC-001', 'pulls', 'Thẻ Tiếp Tế', '22 thẻ', 22, 3
+  UNION ALL SELECT 'HI3-ACC-001', 'level', 'Captain Level', 'Lv 88 (Max)', 88, 4
+  UNION ALL SELECT 'HI3-ACC-001', 'map_progress', 'Tiến trình Story', '95% (Sen Đỏ / Nirvana)', 95, 5
+
+  -- Punishing: Gray Raven (2)
+  UNION ALL SELECT 'PGR-RR-001', 'gems', 'Black Cards (Gems)', '35,000', 35000, 0
+  UNION ALL SELECT 'PGR-RR-001', 'pulls', 'Vé Event Construct', '25 vé', 25, 1
+  UNION ALL SELECT 'PGR-RR-001', 'level', 'Commandant Level', 'Lv 15', 15, 2
+  UNION ALL SELECT 'PGR-RR-001', 'map_progress', 'Tiến trình Story', '4% (Reroll sạch)', 4, 3
+
+  UNION ALL SELECT 'PGR-ACC-001', 'characters', 'Construct Rank S', 'Alpha Crimson Weave, Bianca Stigmata, Lamia, Qu Shukra, Watanabe Epitaph', 5, 0
+  UNION ALL SELECT 'PGR-ACC-001', 'weapons', 'Vũ khí 6★ Trấn', 'Nightblaze, Hecate, Metis, Kaleido, Nightblade', 5, 1
+  UNION ALL SELECT 'PGR-ACC-001', 'gems', 'Black Cards (Gems)', '16,200', 16200, 2
+  UNION ALL SELECT 'PGR-ACC-001', 'pulls', 'Vé Event Construct', '20 vé', 20, 3
+  UNION ALL SELECT 'PGR-ACC-001', 'level', 'Commandant Level', 'Lv 112', 112, 4
+  UNION ALL SELECT 'PGR-ACC-001', 'map_progress', 'Tiến trình Story', '94% (Hero Warzone)', 94, 5
+
+  -- FGO mở rộng (3)
+  UNION ALL SELECT 'FGO-ACC-002', 'characters', 'Servant SSR (5★)', 'Jeanne d''Arc (Alter), Gilgamesh, Merlin, Scáthach-Skadi, Okita Souji', 5, 0
+  UNION ALL SELECT 'FGO-ACC-002', 'gems', 'Saint Quartz (Gems)', '1,100', 1100, 1
+  UNION ALL SELECT 'FGO-ACC-002', 'pulls', 'Summon Tickets', '45 vé', 45, 2
+  UNION ALL SELECT 'FGO-ACC-002', 'level', 'Master Level', 'Lv 138', 138, 3
+  UNION ALL SELECT 'FGO-ACC-002', 'map_progress', 'Tiến trình Story', '80% Lostbelt 6', 80, 4
+
+  UNION ALL SELECT 'FGO-ACC-003', 'characters', 'Servant SSR (5★)', 'Space Ishtar, Arjuna (Alter), Kama, Mordred, Ozymandias, Castoria, Oberon', 7, 0
+  UNION ALL SELECT 'FGO-ACC-003', 'gems', 'Saint Quartz (Gems)', '920', 920, 1
+  UNION ALL SELECT 'FGO-ACC-003', 'pulls', 'Summon Tickets', '38 vé', 38, 2
+  UNION ALL SELECT 'FGO-ACC-003', 'level', 'Master Level', 'Lv 155', 155, 3
+  UNION ALL SELECT 'FGO-ACC-003', 'map_progress', 'Tiến trình Story', '98% Ordeal Call', 98, 4
+
+  UNION ALL SELECT 'FGO-ACC-004', 'characters', 'Servant SSR (5★)', 'Altria Pendragon, Ishtar, Karna, Zhuge Liang (Waver), Tamamo no Mae, Edmond Dantès', 6, 0
+  UNION ALL SELECT 'FGO-ACC-004', 'gems', 'Saint Quartz (Gems)', '680', 680, 1
+  UNION ALL SELECT 'FGO-ACC-004', 'pulls', 'Summon Tickets', '30 vé', 30, 2
+  UNION ALL SELECT 'FGO-ACC-004', 'level', 'Master Level', 'Lv 142', 142, 3
+  UNION ALL SELECT 'FGO-ACC-004', 'map_progress', 'Tiến trình Story', '85% Lostbelt 6 (NA)', 85, 4
+
+  -- Genshin & WuWa bổ sung (2)
+  UNION ALL SELECT 'GEN-ACC-010', 'characters', 'Nhân vật 5★', 'Furina C2, Neuvillette, Kazuha, Raiden Shogun, Zhongli', 5, 0
+  UNION ALL SELECT 'GEN-ACC-010', 'weapons', 'Vũ khí / Kiếm 5★', 'Nghi Thức Dòng Chảy Vĩnh Hằng, Ánh Sáng Đêm Sương Mù, Đoạn Thảo Trường Đao', 3, 1
+  UNION ALL SELECT 'GEN-ACC-010', 'gems', 'Nguyên Thạch (Gems)', '22,000', 22000, 2
+  UNION ALL SELECT 'GEN-ACC-010', 'pulls', 'Vé quay giới hạn', '32 vé', 32, 3
+  UNION ALL SELECT 'GEN-ACC-010', 'level', 'Cấp AR', 'AR 58', 58, 4
+  UNION ALL SELECT 'GEN-ACC-010', 'map_progress', 'Tiến trình Map', '91% toàn map', 91, 5
+  UNION ALL SELECT 'GEN-ACC-010', 'pity', 'Pity / Bảo hiểm', '58/90 (Có bảo hiểm)', 58, 6
+
+  UNION ALL SELECT 'WW-ACC-009', 'characters', 'Nhân vật 5★', 'Carlotta S2, Camellya, Shorekeeper, Zhezhi, Verina', 5, 0
+  UNION ALL SELECT 'WW-ACC-009', 'weapons', 'Vũ khí 5★', 'The Last Dance, Red Spring, Stellar Symphony, Rime-Draped Sprouts', 4, 1
+  UNION ALL SELECT 'WW-ACC-009', 'gems', 'Astrite (Gems)', '28,000', 28000, 2
+  UNION ALL SELECT 'WW-ACC-009', 'pulls', 'Vé vàng (Radiant Tide)', '40 vé', 40, 3
+  UNION ALL SELECT 'WW-ACC-009', 'level', 'Union Level', 'UL 63', 63, 4
+  UNION ALL SELECT 'WW-ACC-009', 'map_progress', 'Tiến trình Map', '93% Jinzhou & Rinascita', 93, 5
+  UNION ALL SELECT 'WW-ACC-009', 'pity', 'Pity / Bảo hiểm', '48/80 (Có bảo hiểm)', 48, 6
+
+  -- Bổ sung thêm các dòng pity / pulls / map_progress còn thiếu cho các acc cũ để hiển thị ĐỦ tài nguyên
+  UNION ALL SELECT 'GEN-ACC-001', 'pulls', 'Vé quay giới hạn', '15 vé', 15, 5
+  UNION ALL SELECT 'GEN-ACC-001', 'pity', 'Pity / Bảo hiểm', '45/90 (Có bảo hiểm)', 45, 6
+  UNION ALL SELECT 'GEN-ACC-002', 'pulls', 'Vé quay giới hạn', '18 vé', 18, 5
+  UNION ALL SELECT 'GEN-ACC-002', 'pity', 'Pity / Bảo hiểm', '30/90 (50/50)', 30, 6
+  UNION ALL SELECT 'GEN-ACC-003', 'pulls', 'Vé quay giới hạn', '12 vé', 12, 5
+  UNION ALL SELECT 'GEN-ACC-003', 'pity', 'Pity / Bảo hiểm', '52/90 (Có bảo hiểm)', 52, 6
+  UNION ALL SELECT 'GEN-ACC-004', 'pulls', 'Vé quay giới hạn', '24 vé', 24, 5
+  UNION ALL SELECT 'GEN-ACC-004', 'pity', 'Pity / Bảo hiểm', '60/90 (Có bảo hiểm)', 60, 6
+  UNION ALL SELECT 'GEN-ACC-005', 'pulls', 'Vé quay giới hạn', '14 vé', 14, 5
+  UNION ALL SELECT 'GEN-ACC-005', 'pity', 'Pity / Bảo hiểm', '22/90 (50/50)', 22, 6
+  UNION ALL SELECT 'GEN-ACC-006', 'pulls', 'Vé quay giới hạn', '38 vé', 38, 5
+  UNION ALL SELECT 'GEN-ACC-006', 'pity', 'Pity / Bảo hiểm', '65/90 (Có bảo hiểm)', 65, 6
+  UNION ALL SELECT 'WW-ACC-001', 'pulls', 'Vé vàng (Radiant Tide)', '12 vé', 12, 5
+  UNION ALL SELECT 'WW-ACC-001', 'pity', 'Pity / Bảo hiểm', '35/80 (50/50)', 35, 6
+  UNION ALL SELECT 'WW-ACC-002', 'pulls', 'Vé vàng (Radiant Tide)', '16 vé', 16, 5
+  UNION ALL SELECT 'WW-ACC-002', 'pity', 'Pity / Bảo hiểm', '40/80 (Có bảo hiểm)', 40, 6
+  UNION ALL SELECT 'WW-ACC-003', 'pulls', 'Vé vàng (Radiant Tide)', '20 vé', 20, 5
+  UNION ALL SELECT 'WW-ACC-003', 'pity', 'Pity / Bảo hiểm', '28/80 (50/50)', 28, 6
+  UNION ALL SELECT 'WW-ACC-004', 'pulls', 'Vé vàng (Radiant Tide)', '26 vé', 26, 5
+  UNION ALL SELECT 'WW-ACC-004', 'pity', 'Pity / Bảo hiểm', '50/80 (Có bảo hiểm)', 50, 6
+  UNION ALL SELECT 'WW-ACC-006', 'pulls', 'Vé vàng (Radiant Tide)', '42 vé', 42, 5
+  UNION ALL SELECT 'WW-ACC-006', 'pity', 'Pity / Bảo hiểm', '62/80 (Có bảo hiểm)', 62, 6
+  UNION ALL SELECT 'HSR-ACC-001', 'pulls', 'Vé Tinh Cầu Đặc Biệt', '20 vé', 20, 5
+  UNION ALL SELECT 'HSR-ACC-001', 'pity', 'Pity / Bảo hiểm', '48/90 (Có bảo hiểm)', 48, 6
+  UNION ALL SELECT 'HSR-ACC-002', 'pulls', 'Vé Tinh Cầu Đặc Biệt', '18 vé', 18, 5
+  UNION ALL SELECT 'HSR-ACC-002', 'pity', 'Pity / Bảo hiểm', '36/90 (50/50)', 36, 6
+  UNION ALL SELECT 'HSR-ACC-003', 'pulls', 'Vé Tinh Cầu Đặc Biệt', '22 vé', 22, 5
+  UNION ALL SELECT 'HSR-ACC-003', 'pity', 'Pity / Bảo hiểm', '54/90 (Có bảo hiểm)', 54, 6
+  UNION ALL SELECT 'HSR-ACC-004', 'pulls', 'Vé Tinh Cầu Đặc Biệt', '28 vé', 28, 5
+  UNION ALL SELECT 'HSR-ACC-004', 'pity', 'Pity / Bảo hiểm', '44/90 (Có bảo hiểm)', 44, 6
+  UNION ALL SELECT 'HSR-ACC-006', 'pulls', 'Vé Tinh Cầu Đặc Biệt', '45 vé', 45, 5
+  UNION ALL SELECT 'HSR-ACC-006', 'pity', 'Pity / Bảo hiểm', '70/90 (Có bảo hiểm)', 70, 6
+  UNION ALL SELECT 'ZZZ-ACC-001', 'pulls', 'Băng Gốc Mã Hóa', '15 vé', 15, 4
+  UNION ALL SELECT 'ZZZ-ACC-001', 'map_progress', 'Tiến trình Hollow Zero', '76%', 76, 5
+  UNION ALL SELECT 'ZZZ-ACC-002', 'pulls', 'Băng Gốc Mã Hóa', '20 vé', 20, 4
+  UNION ALL SELECT 'ZZZ-ACC-002', 'map_progress', 'Tiến trình Hollow Zero', '84%', 84, 5
+  UNION ALL SELECT 'ZZZ-ACC-003', 'pulls', 'Băng Gốc Mã Hóa', '32 vé', 32, 4
+  UNION ALL SELECT 'ZZZ-ACC-003', 'map_progress', 'Tiến trình Hollow Zero', '95%', 95, 5
+  UNION ALL SELECT 'ZZZ-ACC-003', 'pity', 'Pity / Bảo hiểm', '50/90 (Có bảo hiểm)', 50, 6
+  UNION ALL SELECT 'ZZZ-ACC-004', 'pulls', 'Băng Gốc Mã Hóa', '14 vé', 14, 4
+  UNION ALL SELECT 'ZZZ-ACC-004', 'map_progress', 'Tiến trình Hollow Zero', '70%', 70, 5
+  UNION ALL SELECT 'AK-ACC-002', 'pulls', 'Vé Headhunting', '25 vé', 25, 3
+  UNION ALL SELECT 'AK-ACC-002', 'map_progress', 'Tiến trình Story', '85% (Chapter 13)', 85, 4
+  UNION ALL SELECT 'AK-ACC-003', 'pulls', 'Vé Headhunting', '48 vé', 48, 3
+  UNION ALL SELECT 'AK-ACC-003', 'map_progress', 'Tiến trình Story', '100% (Full CM & EX)', 100, 4
+  UNION ALL SELECT 'FGO-ACC-001', 'pulls', 'Summon Tickets', '25 vé', 25, 3
+  UNION ALL SELECT 'FGO-ACC-001', 'level', 'Master Level', 'Lv 148', 148, 4
+  UNION ALL SELECT 'VAL-ACC-001', 'gems', 'VALORANT Points (VP)', '1,250 VP', 1250, 2
+  UNION ALL SELECT 'VAL-ACC-002', 'gems', 'VALORANT Points (VP)', '650 VP', 650, 2
+  UNION ALL SELECT 'VAL-ACC-003', 'gems', 'VALORANT Points (VP)', '900 VP', 900, 2
+  UNION ALL SELECT 'VAL-ACC-004', 'gems', 'VALORANT Points (VP)', '2,100 VP', 2100, 2
+  UNION ALL SELECT 'VAL-ACC-005', 'gems', 'VALORANT Points (VP)', '3,400 VP', 3400, 2
+  UNION ALL SELECT 'LOL-ACC-001', 'gems', 'Riot Points (RP)', '850 RP', 850, 2
+  UNION ALL SELECT 'LOL-ACC-002', 'gems', 'Riot Points (RP)', '420 RP', 420, 2
+  UNION ALL SELECT 'LOL-ACC-003', 'gems', 'Riot Points (RP)', '1,950 RP', 1950, 2
+  UNION ALL SELECT 'LOL-ACC-004', 'gems', 'Riot Points (RP)', '300 RP', 300, 2
 ) r
 JOIN products p ON p.sku = r.sku
 WHERE NOT EXISTS (

@@ -7,9 +7,10 @@ import { CategoryApiService } from '../../core/services/category-api.service';
 import { ProductApiService } from '../../core/services/product-api.service';
 import { CartService } from '../../core/services/cart.service';
 import { ToastService } from '../../core/services/toast.service';
+import { VisualAssetApiService } from '../../core/services/visual-asset-api.service';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
 import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSortOption } from '../../core/models/product.model';
-import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual } from '../../core/utils/gacha-visual-catalog.util';
+import { enrichGameFacetVisuals, FacetVisualInfo, GameFilterMeta, getGameCoverFallback, getGameFilterMeta, resolveFacetVisual, resolveGameCoverUrl } from '../../core/utils/gacha-visual-catalog.util';
 
 @Component({
   selector: 'app-home',
@@ -201,7 +202,11 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
               (click)="selectGame(g.id)">
               <!-- Thumbnail with 45deg shine sweep reflection -->
               <div class="game-card-thumb">
-                <img [src]="g.coverUrl || defaultCover" [alt]="g.name" />
+                <img
+                  [src]="getGameCover(g.slug, g.coverUrl)"
+                  [alt]="g.name"
+                  referrerpolicy="no-referrer"
+                  (error)="onGameCoverError($event, g.slug)" />
                 <div class="game-card-shine"></div>
               </div>
 
@@ -380,6 +385,7 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
                           [src]="ch.imageUrl"
                           [alt]="ch.name"
                           loading="lazy"
+                          referrerpolicy="no-referrer"
                           (error)="onFacetImgError($event, ch.fallbackUrl)" />
                         <span class="gp-rarity-bar"></span>
                       </div>
@@ -406,6 +412,7 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
                           [src]="wp.imageUrl"
                           [alt]="wp.name"
                           loading="lazy"
+                          referrerpolicy="no-referrer"
                           (error)="onFacetImgError($event, wp.fallbackUrl)" />
                         <span class="gp-rarity-bar weapon"></span>
                       </div>
@@ -444,7 +451,9 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
                       Đang chọn <strong>{{ selectedFacetTerms.length }}/{{ maxFacetSelections }}</strong>
                     </div>
                     <div class="gp-foot-hint">
-                      Bấm vào ảnh bên trên để chọn nhân vật / vũ khí
+                      {{ getActiveGameMeta().hideCharacters
+                        ? 'Bấm vào ảnh bên trên để chọn skin súng / dao'
+                        : (getActiveGameMeta().hideWeapons ? 'Bấm vào ảnh bên trên để chọn nhân vật' : 'Bấm vào ảnh bên trên để chọn nhân vật / vũ khí') }}
                     </div>
                   </div>
 
@@ -500,7 +509,11 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
             <div *ngFor="let p of getDisplayedProducts()" class="wg-acc-card" (click)="openDetail.emit(p)">
               <!-- Thumbnail preview with zoom & gacha shine -->
               <div class="wg-acc-thumb">
-                <img [src]="p.game.coverUrl || defaultCover" [alt]="p.name" />
+                <img
+                  [src]="getGameCover(p.game.slug, p.game.coverUrl)"
+                  [alt]="p.name"
+                  referrerpolicy="no-referrer"
+                  (error)="onGameCoverError($event, p.game.slug)" />
                 <div class="acc-holo-shine"></div>
                 <div class="thumb-badges">
                   <span class="badge-pill badge-server">{{ p.serverName || p.region || 'Asia' }}</span>
@@ -1857,6 +1870,11 @@ import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual 
       object-fit: cover;
       display: block;
     }
+    .gp-card.weapon-card .gp-thumb-frame img {
+      object-fit: contain;
+      padding: 3px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(15, 23, 42, 0.9) 100%);
+    }
     .gp-rarity-bar {
       position: absolute;
       left: 0;
@@ -2074,6 +2092,10 @@ export class HomeComponent implements OnInit, OnDestroy {
     'wuthering-waves',
     'honkai-star-rail',
     'zenless-zone-zero',
+    'arknights-endfield',
+    'blue-archive',
+    'honkai-impact-3rd',
+    'punishing-gray-raven',
     'fate-grand-order',
     'arknights',
     'azur-lane'
@@ -2131,11 +2153,17 @@ export class HomeComponent implements OnInit, OnDestroy {
     private productService: ProductApiService,
     private cartService: CartService,
     private toast: ToastService,
+    private visualAssetService: VisualAssetApiService,
     private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.startHeroAutoPlay();
+    this.visualAssetService.loadAllCustomAssets().subscribe(() => {
+      if (this.selectedGameId && (this.characterVisuals.length > 0 || this.weaponVisuals.length > 0)) {
+        this.rebuildVisualFacetsFromCurrent();
+      }
+    });
     this.loadGames();
     this.loadCategories();
     this.route.queryParams.subscribe(params => {
@@ -2202,12 +2230,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       next: res => {
         this.loadingFacets = false;
         this.resourceFacets = res.data || { characters: [], weapons: [] };
-        this.characterVisuals = (this.resourceFacets.characters || []).map(name =>
-          resolveFacetVisual(name, 'character')
-        );
-        this.weaponVisuals = (this.resourceFacets.weapons || []).map(name =>
-          resolveFacetVisual(name, 'weapon')
-        );
+        this.rebuildVisualFacetsFromCurrent();
       },
       error: () => {
         this.loadingFacets = false;
@@ -2218,21 +2241,52 @@ export class HomeComponent implements OnInit, OnDestroy {
     });
   }
 
+  private rebuildVisualFacetsFromCurrent(): void {
+    const activeGame = this.games.find(g => g.id === this.selectedGameId);
+    const activeMeta = getGameFilterMeta(activeGame?.slug, activeGame?.name);
+    this.characterVisuals = activeMeta.hideCharacters
+      ? []
+      : (this.resourceFacets.characters || []).map(name =>
+          resolveFacetVisual(name, 'character', activeGame?.slug)
+        );
+    this.weaponVisuals = activeMeta.hideWeapons
+      ? []
+      : (this.resourceFacets.weapons || []).map(name =>
+          resolveFacetVisual(name, 'weapon', activeGame?.slug)
+        );
+    enrichGameFacetVisuals(activeGame?.slug, this.characterVisuals, this.weaponVisuals);
+  }
+
   getActiveGameMeta(): GameFilterMeta {
     const game = this.games.find(g => g.id === this.selectedGameId);
     return getGameFilterMeta(game?.slug, game?.name);
   }
 
   getFilteredCharacterVisuals(): FacetVisualInfo[] {
+    if (this.getActiveGameMeta().hideCharacters) return [];
     const kw = this.facetSearchKeyword.trim().toLowerCase();
     if (!kw) return this.characterVisuals;
     return this.characterVisuals.filter(c => c.name.toLowerCase().includes(kw));
   }
 
   getFilteredWeaponVisuals(): FacetVisualInfo[] {
+    if (this.getActiveGameMeta().hideWeapons) return [];
     const kw = this.facetSearchKeyword.trim().toLowerCase();
     if (!kw) return this.weaponVisuals;
     return this.weaponVisuals.filter(w => w.name.toLowerCase().includes(kw));
+  }
+
+  getGameCover(slug?: string, coverUrl?: string): string {
+    return resolveGameCoverUrl(slug, coverUrl, this.defaultCover);
+  }
+
+  onGameCoverError(event: Event, slug?: string): void {
+    const img = event.target as HTMLImageElement | null;
+    if (!img) return;
+    const fallback = getGameCoverFallback(slug, this.defaultCover);
+    if (img.src !== fallback && !img.src.endsWith(fallback)) {
+      img.src = fallback;
+    }
   }
 
   onFacetImgError(event: Event, fallbackUrl: string): void {

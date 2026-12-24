@@ -51,6 +51,7 @@ public class SecurityConfig {
                     "/api/categories/**",
                     "/api/products/**",
                     "/api/coupons/active",
+                    "/api/visual-assets/**",
                     "/uploads/**"
                 ).permitAll()
 
