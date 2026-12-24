@@ -105,4 +105,21 @@ export class GameApiService {
       })
     );
   }
+
+  uploadGameImage(file: File): Observable<ApiResponse<{ url: string }>> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ApiResponse<{ url: string }>>(
+      `${API_CONFIG.baseUrl}/admin/uploads/image`,
+      formData
+    ).pipe(
+      map(res => {
+        if (!res.success || !res.data?.url) {
+          throw new Error(res.message || 'Tải ảnh lên thất bại.');
+        }
+        return res;
+      }),
+      catchError(err => throwError(() => new Error(err?.error?.message || err?.message || 'Lỗi khi tải ảnh lên máy chủ.')))
+    );
+  }
 }

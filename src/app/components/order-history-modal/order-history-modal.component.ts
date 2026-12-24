@@ -1,7 +1,9 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { OrderService } from '../../core/services/order.service';
+import { WalletService } from '../../core/services/wallet.service';
 import { ToastService } from '../../core/services/toast.service';
+import { parseSecretFields } from '../../core/utils/secret-parser.util';
 
 @Component({
   selector: 'app-order-history-modal',
@@ -60,12 +62,15 @@ import { ToastService } from '../../core/services/toast.service';
                   </div>
 
                   <div *ngFor="let sec of item.deliveredItems; let i = index" class="secret-item">
-                    <div class="secret-tag">Đơn vị #{{ i + 1 }}</div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                      <div class="secret-tag" style="margin: 0;">🔑 Tài khoản / Key #{{ i + 1 }}</div>
+                      <button type="button" class="btn-copy" (click)="copy(sec)">Copy tất cả</button>
+                    </div>
                     <div class="secret-fields">
-                      <div class="secret-field">
-                        <span class="field-label">Thông tin số:</span>
-                        <span class="field-val password-mono">{{ sec }}</span>
-                        <button type="button" class="btn-copy" (click)="copy(sec)">Copy</button>
+                      <div *ngFor="let f of parseSecret(sec)" class="secret-field">
+                        <span class="field-label">{{ f.icon }} {{ f.label }}:</span>
+                        <span class="field-val password-mono">{{ f.value }}</span>
+                        <button type="button" class="btn-copy" (click)="copy(f.value)">Copy</button>
                       </div>
                     </div>
                   </div>
@@ -80,14 +85,53 @@ import { ToastService } from '../../core/services/toast.service';
                     (Đã giảm {{ order.discountTotal | number:'1.0-0' }}đ)
                   </span>
                 </div>
-                <button
-                  *ngIf="order.orderStatus === 'PENDING_PAYMENT'"
-                  type="button"
-                  class="btn-copy"
-                  style="color: #dc2626; border-color: #fecaca; background: #fef2f2;"
-                  (click)="cancelOrder(order.orderId)">
-                  Hủy đơn hàng
-                </button>
+                <div style="display: flex; gap: 8px;" *ngIf="order.orderStatus === 'COMPLETED'">
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    style="color: #0f766e; border-color: #99f6e4; background: #f0fdfa; font-weight: 600;"
+                    [disabled]="sendingEmailOrderId === order.orderId"
+                    (click)="resendEmail(order.orderId)">
+                    {{ sendingEmailOrderId === order.orderId ? 'Đang gửi...' : '📧 Gửi lại về Email' }}
+                  </button>
+                </div>
+                <div style="display: flex; gap: 8px;" *ngIf="order.orderStatus === 'PENDING_PAYMENT'">
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    style="color: #1668ff; border-color: #bfdbfe; background: #eff6ff;"
+                    (click)="toggleQr(order.orderId)">
+                    {{ expandedQrOrderId === order.orderId ? 'Ẩn mã QR' : '📱 Quét QR thanh toán' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    style="color: #dc2626; border-color: #fecaca; background: #fef2f2;"
+                    (click)="cancelOrder(order.orderId)">
+                    Hủy đơn
+                  </button>
+                </div>
+              </div>
+
+              <!-- Inline VietQR for PENDING_PAYMENT order -->
+              <div *ngIf="order.orderStatus === 'PENDING_PAYMENT' && expandedQrOrderId === order.orderId"
+                   style="margin-top: 12px; padding: 12px; background: #f8fafc; border-radius: 8px; text-align: center; border: 1px dashed #cbd5e1;">
+                <img
+                  [src]="walletService.buildVietQrUrl(order.totalAmount, order.orderCode)"
+                  alt="VietQR"
+                  style="width: 170px; height: 170px; object-fit: contain; border-radius: 8px; background: #fff; padding: 4px;" />
+                <div style="font-size: 12px; color: var(--wg-ink-2); margin-top: 6px;">
+                  Nội dung CK: <strong>{{ order.orderCode }}</strong>
+                </div>
+                <div style="margin-top: 10px; display: flex; justify-content: center;">
+                  <button
+                    type="button"
+                    class="btn-copy"
+                    style="color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; font-weight: 600; padding: 6px 12px;"
+                    (click)="checkSePayOrder(order.orderCode)">
+                    🔄 Kiểm tra thanh toán (SePay)
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -304,18 +348,61 @@ export class OrderHistoryModalComponent {
   @Input() isOpen = false;
   @Output() closeEvent = new EventEmitter<void>();
 
+  expandedQrOrderId: number | null = null;
+  sendingEmailOrderId: number | null = null;
+
   constructor(
     public orderService: OrderService,
+    public walletService: WalletService,
     private toast: ToastService
   ) {}
+
+  toggleQr(orderId: number): void {
+    this.expandedQrOrderId = this.expandedQrOrderId === orderId ? null : orderId;
+  }
 
   copy(text: string): void {
     navigator.clipboard?.writeText(text);
     this.toast.info(`Đã sao chép: ${text}`);
   }
 
+  parseSecret(raw: string) {
+    return parseSecretFields(raw);
+  }
+
   cancelOrder(orderId: number): void {
     this.orderService.cancelOrder(orderId).subscribe();
+  }
+
+  resendEmail(orderId: number): void {
+    this.sendingEmailOrderId = orderId;
+    this.orderService.resendMyOrderEmail(orderId).subscribe({
+      next: (res) => {
+        this.sendingEmailOrderId = null;
+        this.toast.success(res.message || 'Đã gửi thông tin tài khoản / key về email của bạn!');
+      },
+      error: (err) => {
+        this.sendingEmailOrderId = null;
+        this.toast.error(err?.error?.message || err?.message || 'Chưa thể gửi email bàn giao.');
+      }
+    });
+  }
+
+  checkSePayOrder(orderCode: string): void {
+    this.walletService.syncSePayTransactions().subscribe((res) => {
+      if (!res.success) {
+        this.toast.error(res.message);
+        return;
+      }
+      this.orderService.fetchOrderByCode(orderCode).subscribe((fetched) => {
+        if (fetched && fetched.orderStatus === 'COMPLETED') {
+          this.toast.success(`Đã xác nhận thanh toán qua SePay cho đơn ${orderCode}!`);
+          this.expandedQrOrderId = null;
+        } else {
+          this.toast.info(`Đã kiểm tra ${res.checked} giao dịch BIDV gần nhất nhưng đơn ${orderCode} chưa thấy tiền vào.`);
+        }
+      });
+    });
   }
 
   close(): void {

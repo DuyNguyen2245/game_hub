@@ -36,7 +36,7 @@ import { ToastService } from '../../core/services/toast.service';
             <div class="qr-box">
               <div class="qr-img-wrapper">
                 <img
-                  [src]="walletService.buildVietQrUrl(selectedAmount, 'NAPVI ' + transferCode)"
+                  [src]="walletService.buildVietQrUrl(selectedAmount, transferContent)"
                   alt="VietQR Nạp Ví GameHub"
                   class="qr-img" />
               </div>
@@ -74,22 +74,22 @@ import { ToastService } from '../../core/services/toast.service';
               <div class="info-row">
                 <span class="info-label">Nội dung chuyển khoản:</span>
                 <span class="info-val highlight">
-                  <span class="code">NAPVI {{ transferCode }}</span>
-                  <button type="button" class="btn-copy" (click)="copy('NAPVI ' + transferCode)">Copy</button>
+                  <span class="code">{{ transferContent }}</span>
+                  <button type="button" class="btn-copy" (click)="copy(transferContent)">Copy</button>
                 </span>
               </div>
             </div>
 
             <div class="note-box">
-              ⚠️ <strong>Lưu ý:</strong> Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung <strong>NAPVI {{ transferCode }}</strong>, sau đó bấm nút xác nhận bên dưới để cộng tiền vào ví nội bộ.
+              ⚠️ <strong>Lưu ý:</strong> Quét mã VietQR hoặc chuyển khoản đúng số tiền và nội dung <strong>{{ transferContent }}</strong>, sau đó bấm nút bên dưới để hệ thống kiểm tra biến động SePay và cộng tiền vào ví.
             </div>
 
             <button
               type="button"
               class="btn-pill btn-pill-primary w-full"
               [disabled]="loading"
-              (click)="confirmQrTopup()">
-              {{ loading ? 'Đang xử lý...' : 'Tôi đã chuyển khoản — Cộng tiền vào ví' }}
+              (click)="checkSePayTopup()">
+              {{ loading ? 'Đang kiểm tra SePay...' : '🔄 Kiểm tra thanh toán (SePay)' }}
             </button>
           </div>
         </div>
@@ -329,7 +329,12 @@ export class RechargeModalComponent {
   ) {}
 
   private generateCode(): number {
-    return Math.floor(10000 + Math.random() * 90000);
+    return Math.floor(1000 + Math.random() * 9000);
+  }
+
+  get transferContent(): string {
+    const uid = this.authService.getCurrentUser()?.userId;
+    return uid ? `NAPVI U${uid} C${this.transferCode}` : `NAPVI ${this.transferCode}`;
   }
 
   copy(text: string): void {
@@ -337,20 +342,22 @@ export class RechargeModalComponent {
     this.toast.info(`Đã sao chép: ${text}`);
   }
 
-  confirmQrTopup(): void {
+  checkSePayTopup(): void {
     if (!this.authService.isLoggedIn()) {
-      this.toast.error('Vui lòng đăng nhập để nạp tiền vào ví.');
+      this.toast.error('Vui lòng đăng nhập để kiểm tra giao dịch.');
       return;
     }
 
     this.loading = true;
-    const refCode = `NAPVI ${this.transferCode}`;
-    this.walletService.topupByQr(this.selectedAmount, refCode).subscribe(res => {
+    this.walletService.syncSePayTransactions().subscribe(res => {
       this.loading = false;
       if (res.success) {
-        this.toast.success(res.message);
-        this.transferCode = this.generateCode();
-        this.close();
+        if (res.matched > 0) {
+          this.toast.success(`Đã xác nhận ${res.matched} giao dịch qua SePay và cập nhật số dư ví!`);
+          this.transferCode = this.generateCode();
+        } else {
+          this.toast.info(`Đã kiểm tra ${res.checked} giao dịch BIDV gần nhất trên SePay nhưng chưa thấy khoản chuyển mới.`);
+        }
       } else {
         this.toast.error(res.message);
       }

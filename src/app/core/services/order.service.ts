@@ -105,6 +105,29 @@ export class OrderService {
     );
   }
 
+  fetchOrderByCode(orderCode: string): Observable<OrderResponse | null> {
+    if (!this.authService.isLoggedIn()) return of(null);
+
+    return this.http.get<ApiResponse<OrderResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.orders}/${encodeURIComponent(orderCode)}`
+    ).pipe(
+      map(res => {
+        if (!res?.success || !res.data) return null;
+        const updated = res.data;
+        const exists = this.ordersSubject.value.some(o => o.orderId === updated.orderId);
+        if (exists) {
+          this.ordersSubject.next(
+            this.ordersSubject.value.map(o => (o.orderId === updated.orderId ? updated : o))
+          );
+        } else {
+          this.ordersSubject.next([updated, ...this.ordersSubject.value]);
+        }
+        return updated;
+      }),
+      catchError(() => of(null))
+    );
+  }
+
   // ── Admin Order Management (/api/admin/orders) ─────────────────────────────
 
   getAdminOrders(status?: string, page = 0, size = 50): Observable<ApiResponse<PageResponse<OrderResponse>>> {
@@ -130,6 +153,30 @@ export class OrderService {
     return this.http.patch<ApiResponse<OrderResponse>>(
       `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminOrders}/${orderId}/status`,
       { status }
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      })
+    );
+  }
+
+  sendAdminOrderEmail(orderId: number): Observable<ApiResponse<{ email: string }>> {
+    return this.http.post<ApiResponse<{ email: string }>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminOrders}/${orderId}/send-email`,
+      {}
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      })
+    );
+  }
+
+  resendMyOrderEmail(orderId: number): Observable<ApiResponse<{ email: string }>> {
+    return this.http.post<ApiResponse<{ email: string }>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.orders}/${orderId}/resend-email`,
+      {}
     ).pipe(
       map(res => {
         if (!res.success) throw new Error(res.message);

@@ -30,6 +30,37 @@ export interface CouponValidateResponse {
   finalTotal: number;
 }
 
+export interface CouponResponse {
+  couponId: number;
+  couponCode: string;
+  description?: string;
+  discountType: 'PERCENT' | 'FIXED';
+  discountValue: number;
+  minimumOrderValue: number;
+  maximumDiscount?: number | null;
+  usageLimit?: number | null;
+  usedCount: number;
+  perUserLimit: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  couponStatus: 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
+  createdAt?: string;
+}
+
+export interface CouponRequest {
+  couponCode: string;
+  description?: string;
+  discountType: 'PERCENT' | 'FIXED';
+  discountValue: number;
+  minimumOrderValue?: number;
+  maximumDiscount?: number | null;
+  usageLimit?: number | null;
+  perUserLimit?: number;
+  startsAt?: string | null;
+  expiresAt?: string | null;
+  couponStatus: 'ACTIVE' | 'INACTIVE' | 'EXPIRED';
+}
+
 export interface OrderItemResponse {
   orderItemId: number;
   productId: number;
