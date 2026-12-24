@@ -13,6 +13,7 @@ import { OrderHistoryModalComponent } from '../../components/order-history-modal
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ProductResponse } from '../../core/models/product.model';
+import { GameResponse } from '../../core/models/catalog.model';
 
 @Component({
   selector: 'app-store-layout',
@@ -32,6 +33,7 @@ import { ProductResponse } from '../../core/models/product.model';
     <!-- Header -->
     <app-header 
       (searchEvent)="onHeaderSearch($event)"
+      (selectGameEvent)="onHeaderSelectGame($event)"
       (openLogin)="openAuthModal('login')"
       (openRegister)="openAuthModal('register')"
       (openCart)="showCartModal = true"
@@ -149,6 +151,23 @@ export class StoreLayoutComponent implements OnInit, OnDestroy {
       }
     } else {
       this.router.navigate(['/'], { queryParams: kw ? { q: kw } : {} });
+    }
+  }
+
+  onHeaderSelectGame(game: GameResponse): void {
+    if (this.activeHome) {
+      this.activeHome.selectedGameId = game.id;
+      this.activeHome.productKeyword = '';
+      this.activeHome.currentPage = 0;
+      this.activeHome.loadResourceFacets();
+      this.activeHome.loadProducts();
+
+      const el = document.getElementById('products-section');
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth' });
+      }
+    } else {
+      this.router.navigate(['/'], { queryParams: { gameId: game.id } });
     }
   }
 
