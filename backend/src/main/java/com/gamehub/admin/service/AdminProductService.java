@@ -79,10 +79,10 @@ public class AdminProductService {
     @Transactional
     public ProductResponse createProduct(ProductRequest request) {
         Game game = gameRepository.findById(request.gameId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy game ID: " + request.gameId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tựa game đã chọn."));
 
         ProductCategory category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục ID: " + request.categoryId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục sản phẩm đã chọn."));
 
         if (productRepository.existsBySku(request.sku().trim())) {
             throw new IllegalArgumentException("Mã SKU '" + request.sku() + "' đã tồn tại!");
@@ -122,10 +122,10 @@ public class AdminProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm."));
 
         Game game = gameRepository.findById(request.gameId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy game ID: " + request.gameId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tựa game đã chọn."));
 
         ProductCategory category = categoryRepository.findById(request.categoryId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục ID: " + request.categoryId()));
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy danh mục sản phẩm đã chọn."));
 
         if (productRepository.existsBySkuAndProductIdNot(request.sku().trim(), id)) {
             throw new IllegalArgumentException("Mã SKU '" + request.sku() + "' đã được sử dụng!");

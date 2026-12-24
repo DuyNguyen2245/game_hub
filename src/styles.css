@@ -366,6 +366,7 @@ body.wg-dark .game-catalog-card,
 body.wg-dark .wg-modal-card,
 body.wg-dark .wg-toast,
 body.wg-dark .user-dropdown,
+body.wg-dark .search-suggestions,
 body.wg-dark .summary-card,
 body.wg-dark .editor-card,
 body.wg-dark .profile-topbar {
@@ -374,6 +375,7 @@ body.wg-dark .profile-topbar {
   color: #f1f5f9;
 }
 body.wg-dark .search-input,
+body.wg-dark .search-input-wrap,
 body.wg-dark .search-pill,
 body.wg-dark .select-pill,
 body.wg-dark .alpha-btn:not(.active),
@@ -388,6 +390,10 @@ body.wg-dark .drawer-links {
   background: #0c1324 !important;
   border-color: rgba(148, 163, 184, 0.22) !important;
   color: #e2e8f0 !important;
+}
+body.wg-dark .search-input-wrap .search-input {
+  background: transparent !important;
+  border: none !important;
 }
 body.wg-dark .search-pill input,
 body.wg-dark .hero-search-box input,

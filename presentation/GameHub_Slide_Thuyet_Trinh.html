@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GameHub · Slide Thuyết Trình Đồ Án (HUCE - 63ITHN)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #070b17;
+      --bg-card: #11192e;
+      --bg-card-2: #16213e;
+      --border: rgba(148, 163, 184, 0.2);
+      --border-glow: rgba(56, 189, 248, 0.45);
+      --ink: #f8fafc;
+      --ink-2: #cbd5e1;
+      --ink-3: #94a3b8;
+      --blue: #3b82f6;
+      --cyan: #22d3ee;
+      --purple: #a855f7;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --grad-brand: linear-gradient(135deg, #22d3ee 0%, #3b82f6 50%, #a855f7 100%);
+      --grad-blue: linear-gradient(135deg, #2563eb, #06b6d4);
+      --font-main: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #030610;
+      color: var(--ink);
+      font-family: var(--font-main);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0; left: 0;
+      height: 3px;
+      background: var(--grad-brand);
+      transition: width 0.35s ease;
+      z-index: 2000;
+    }
+
+    /* 16:9 Aspect Ratio Deck */
+    .slide-deck {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg-deep);
+    }
+
+    @media (min-width: 769px) {
+      .slide-deck {
+        max-width: calc(100vh * 16 / 9);
+        max-height: calc(100vw * 9 / 16);
+        margin: auto;
+        position: absolute;
+        inset: 0;
+        box-shadow: 0 25px 80px rgba(0, 0, 0, 0.85);
+      }
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      padding: 42px 54px 66px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(10px);
+      transition: opacity 0.35s ease, transform 0.35s ease, visibility 0.35s;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(34, 211, 238, 0.11), transparent 38%),
+        radial-gradient(circle at 92% 88%, rgba(168, 85, 247, 0.12), transparent 40%),
+        var(--bg-deep);
+      overflow: hidden;
+    }
+
+    .slide.active {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+
+    .slide-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .slide-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.1);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .slide-brand-mini {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: var(--ink-3);
+    }
+    .slide-brand-mini span { color: var(--cyan); }
+
+    h2.s-title {
+      font-size: clamp(22px, 2.5vw, 34px);
+      font-weight: 800;
+      line-height: 1.2;
+      margin-bottom: 14px;
+      background: linear-gradient(90deg, #ffffff 0%, #bae6fd 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      flex-shrink: 0;
+    }
+
+    .slide-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; width: 100%; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; width: 100%; }
+
+    .card {
+      background: rgba(17, 25, 46, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card.accent-blue   { border-top: 3px solid var(--blue); }
+    .card.accent-cyan   { border-top: 3px solid var(--cyan); }
+    .card.accent-purple { border-top: 3px solid var(--purple); }
+    .card.accent-green  { border-top: 3px solid var(--emerald); }
+    .card.accent-amber  { border-top: 3px solid var(--amber); }
+    .card.accent-rose   { border-top: 3px solid var(--rose); }
+
+    .card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card p, .card li {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--ink-2);
+    }
+
+    .clean-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .clean-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .clean-list li::before {
+      content: "▸";
+      color: var(--cyan);
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    /* Cover Slide */
+    .cover-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+    }
+    .cover-uni {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+    .cover-logo {
+      width: 82px;
+      height: 86px;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 6px;
+      border-radius: 14px;
+      box-shadow: 0 0 30px rgba(34, 211, 238, 0.35);
+    }
+    .cover-title {
+      font-size: clamp(34px, 4.2vw, 56px);
+      font-weight: 800;
+      line-height: 1.12;
+      background: var(--grad-brand);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .cover-sub {
+      font-size: clamp(16px, 1.7vw, 22px);
+      color: var(--ink-2);
+      font-weight: 500;
+      max-width: 820px;
+    }
+    .cover-meta {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 14px;
+      width: 100%;
+      max-width: 780px;
+      text-align: left;
+    }
+    .cover-meta .card { padding: 14px 18px; }
+    .meta-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+
+    /* KPI Cards */
+    .kpi-card {
+      background: linear-gradient(145deg, rgba(22, 33, 62, 0.95), rgba(17, 25, 46, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      text-align: center;
+    }
+    .kpi-num {
+      font-size: clamp(26px, 2.8vw, 38px);
+      font-weight: 800;
+      background: var(--grad-brand);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.1;
+    }
+    .kpi-lbl {
+      margin-top: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+    }
+
+    /* Architecture Flow */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr auto 1fr;
+      align-items: stretch;
+      gap: 12px;
+      width: 100%;
+    }
+    .arch-arrow {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: var(--cyan);
+      font-weight: 800;
+      font-size: 20px;
+      gap: 4px;
+    }
+    .arch-arrow small {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--ink-3);
+      text-align: center;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(59, 130, 246, 0.16);
+      color: #93c5fd;
+      border: 1px solid rgba(96, 165, 250, 0.3);
+    }
+    .pill.green { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.35); }
+    .pill.purple { background: rgba(168, 85, 247, 0.16); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.35); }
+    .pill.amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.35); }
+
+    /* Screenshot Showcase */
+    .shot-frame {
+      background: #0b1120;
+      border: 1px solid var(--border-glow);
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      min-height: 0;
+    }
+    .shot-frame img {
+      width: 100%;
+      height: 100%;
+      max-height: 365px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #0f172a;
+    }
+    .shot-cap {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--cyan);
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .erd-frame {
+      flex: 1;
+      min-height: 0;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      border: 2px solid var(--border-glow);
+    }
+    .erd-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    /* State flow badge */
+    .state-flow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .st-box { padding: 6px 12px; border-radius: 8px; }
+    .st-avail { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #10b981; }
+    .st-res   { background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid #f59e0b; }
+    .st-sold  { background: rgba(59, 130, 246, 0.2); color: #60a5fa; border: 1px solid #3b82f6; }
+
+    /* Chart container */
+    .chart-box {
+      position: relative;
+      height: 270px;
+      width: 100%;
+    }
+
+    /* Navigation Bar */
+    .nav-controls {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 14px;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      z-index: 2000;
+    }
+    .nav-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      height: 32px;
+      min-width: 32px;
+      padding: 0 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--font-main);
+      transition: background 0.2s;
+    }
+    .nav-btn:hover { background: rgba(56, 189, 248, 0.25); border-color: var(--cyan); }
+    .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--ink-2);
+      min-width: 56px;
+      text-align: center;
+    }
+
+    /* Overview Grid Modal */
+    .overview-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 16, 0.94);
+      z-index: 3000;
+      padding: 36px;
+      overflow-y: auto;
+      display: none;
+    }
+    .overview-modal.open { display: block; }
+    .overview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+      max-width: 1200px;
+      margin: 20px auto;
+    }
+    .ov-item {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .ov-item:hover, .ov-item.current { border-color: var(--cyan); transform: translateY(-2px); }
+    .ov-num { font-family: var(--font-mono); font-size: 11px; color: var(--cyan); margin-bottom: 4px; }
+    .ov-title { font-size: 13px; font-weight: 700; color: var(--ink); }
+
+    /* Print to PDF (1 slide per landscape page) */
+    @media print {
+      body { overflow: visible; background: var(--bg-deep); }
+      .nav-controls, .progress-bar, .overview-modal { display: none !important; }
+      .slide-deck { position: static; max-width: none; max-height: none; width: auto; height: auto; overflow: visible; }
+      .slide {
+        position: relative !important;
+        opacity: 1 !important;
+        visibility: visible !important;
+        transform: none !important;
+        width: 100vw;
+        height: 100vh;
+        page-break-after: always;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="slide-deck" id="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide active" data-title="Trang bìa – GameHub">
+      <div class="cover-wrap">
+        <div class="cover-uni">TRƯỜNG ĐẠI HỌC XÂY DỰNG HÀ NỘI · KHOA CÔNG NGHỆ THÔNG TIN</div>
+        <img src="assets/huce_logo.png" alt="Logo HUCE" class="cover-logo" />
+        <h1 class="cover-title">GAMEHUB</h1>
+        <p class="cover-sub">Website Kinh Doanh Game &amp; Sản Phẩm Game Số Trực Tuyến (WibuGem x GameHub)</p>
+        <div class="pill-row" style="justify-content:center;">
+          <span class="pill">Spring Boot 4.2 · Java 21</span>
+          <span class="pill green">Angular 18 Standalone</span>
+          <span class="pill purple">MySQL 8 · 22 Tables</span>
+          <span class="pill amber">JWT · VietQR / SePay</span>
+        </div>
+        <div class="cover-meta">
+          <div class="card accent-cyan">
+            <div class="meta-lbl">Nhóm Sinh Viên Thực Hiện · Lớp 63ITHN</div>
+            <p><strong>Bùi Trọng Nghĩa</strong> (HN42763) · <strong>Mỵ Duy Nguyên</strong> (HN41063)<br/>
+               <strong>Nguyễn Viết Thắng</strong> (HN42463) · <strong>Ngô Ngọc Ánh</strong> (HN44063)</p>
+          </div>
+          <div class="card accent-purple">
+            <div class="meta-lbl">Giảng Viên Hướng Dẫn</div>
+            <p><strong>ThS. Nguyễn Trần Hải</strong><br/>Đồ án Lập trình hướng đối tượng · 12/2026</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: PROBLEM STATEMENT -->
+    <section class="slide" data-title="Đặt vấn đề & Bối cảnh">
+      <div class="slide-header">
+        <span class="slide-tag">01 · Phát biểu bài toán</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Bài toán thực tế &amp; Lý do xây dựng GameHub</h2>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="card accent-rose">
+            <h3>⚠️ Khó khăn của quy trình bán hàng thủ công</h3>
+            <ul class="clean-list">
+              <li>Khách hàng khó lọc tài khoản theo tựa game, <strong>nhân vật 5★, vũ khí trấn hoặc lượng Gems</strong>.</li>
+              <li>Quản lý kho acc/key bằng Excel dễ <strong>bán trùng cùng 1 tài khoản</strong> cho nhiều người.</li>
+              <li>Đối soát chuyển khoản ngân hàng &amp; gửi tài khoản thủ công chậm, không phục vụ được 24/7.</li>
+              <li>Thiếu phân quyền rõ ràng giữa Khách hàng, Nhân viên (Staff) và Quản trị viên (Admin).</li>
+            </ul>
+          </div>
+          <div class="card accent-green">
+            <h3>🚀 Giải pháp toàn diện từ GameHub</h3>
+            <ul class="clean-list">
+              <li>Cửa hàng web tập trung: <strong>gợi ý tìm kiếm trực tiếp theo từng ký tự</strong> (kèm ảnh bìa), lọc tài nguyên 5★/Gems.</li>
+              <li>Cơ chế giữ chỗ kho số theo <code>@Transactional</code> (<code>AVAILABLE → RESERVED → SOLD</code>) loại bỏ bán trùng.</li>
+              <li>Thanh toán <strong>Ví nội bộ &amp; VietQR đối soát tự động SePay</strong>, tự động bàn giao &amp; gửi email 24/7.</li>
+              <li>Trung tâm quản trị <code>/admin</code> toàn diện, bảo mật JWT &amp; phân quyền chặt chẽ.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: OBJECTIVES & ACTORS -->
+    <section class="slide" data-title="Mục tiêu & Đối tượng sử dụng">
+      <div class="slide-header">
+        <span class="slide-tag">02 · Mục tiêu &amp; Phạm vi</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Đối tượng sử dụng &amp; Phân quyền hệ thống</h2>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card accent-cyan">
+            <h3>👤 Guest</h3>
+            <ul class="clean-list">
+              <li>Tra cứu game &amp; danh mục</li>
+              <li>Tìm kiếm gợi ý trực tiếp</li>
+              <li>Lọc tài nguyên 5★/Gems</li>
+              <li>Xem chi tiết sản phẩm</li>
+              <li>Đăng ký &amp; Đăng nhập</li>
+            </ul>
+          </div>
+          <div class="card accent-blue">
+            <h3>🛒 Customer</h3>
+            <ul class="clean-list">
+              <li>Giỏ hàng đồng bộ DB</li>
+              <li>Áp mã giảm giá (Coupon)</li>
+              <li>Thanh toán Ví / VietQR</li>
+              <li>Nhận bàn giao &amp; Email</li>
+              <li>Hồ sơ <code>/profile</code> &amp; Ticket</li>
+            </ul>
+          </div>
+          <div class="card accent-purple">
+            <h3>🛠️ Staff</h3>
+            <ul class="clean-list">
+              <li>Truy cập <code>/admin</code></li>
+              <li>Quản lý sản phẩm</li>
+              <li>Nhập kho đơn / hàng loạt</li>
+              <li>Cập nhật đơn &amp; gửi email</li>
+              <li>Xử lý Ticket hỗ trợ</li>
+            </ul>
+          </div>
+          <div class="card accent-amber">
+            <h3>👑 Admin</h3>
+            <ul class="clean-list">
+              <li>Toàn quyền CRUD catalog</li>
+              <li>Upload ảnh bìa game</li>
+              <li>Quản lý User &amp; phân quyền</li>
+              <li>Điều chỉnh ví &amp; Coupon</li>
+              <li>Dashboard &amp; Kiểm kê kho</li>
+            </ul>
+          </div>
+        </div>
+        <div class="card" style="padding:12px 18px; flex-direction:row; align-items:center; justify-content:space-between;">
+          <span><strong>💳 Tác nhân phụ (Payment Provider):</strong> Cổng VietQR &amp; SePay gửi webhook xác nhận tiền về và cung cấp API đối soát sao kê BIDV tự động.</span>
+          <span class="pill green">Stateless JWT · RBAC</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: ARCHITECTURE & TECH STACK -->
+    <section class="slide" data-title="Công nghệ & Kiến trúc hệ thống">
+      <div class="slide-header">
+        <span class="slide-tag">03 · Kiến trúc Full-Stack</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Kiến trúc 3 tầng &amp; Công nghệ triển khai</h2>
+      <div class="slide-body">
+        <div class="arch-flow">
+          <div class="card accent-cyan">
+            <h3>🖥️ Frontend (Client)</h3>
+            <p><strong>Angular 18.2 Standalone</strong></p>
+            <ul class="clean-list">
+              <li>TypeScript 5.5 · RxJS 7.8</li>
+              <li>5 Pages · 9 Modals/Components</li>
+              <li>10 API Services · <code>authInterceptor</code></li>
+              <li><code>authGuard</code> &amp; <code>adminGuard</code></li>
+              <li>Dark / Light Gacha Neon Mode</li>
+            </ul>
+            <div class="pill-row"><span class="pill">localhost:4200</span></div>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄</span>
+            <small>REST JSON<br/>Bearer JWT</small>
+          </div>
+
+          <div class="card accent-blue">
+            <h3>⚙️ Backend (Server)</h3>
+            <p><strong>Spring Boot 4.2.0 · Java 21</strong></p>
+            <ul class="clean-list">
+              <li>Spring WebMVC · Data JPA</li>
+              <li>Spring Security · JJWT 0.12.6</li>
+              <li>26 REST Controllers · 21 Entities</li>
+              <li><code>GlobalExceptionHandler</code> ẩn DB</li>
+              <li>Spring Mail SMTP · SePay Sync</li>
+            </ul>
+            <div class="pill-row"><span class="pill purple">localhost:8088</span></div>
+          </div>
+
+          <div class="arch-arrow">
+            <span>⇄</span>
+            <small>JDBC / JPA<br/>Hibernate</small>
+          </div>
+
+          <div class="card accent-amber">
+            <h3>🗄️ Database &amp; Tích hợp</h3>
+            <p><strong>MySQL 8 · InnoDB · utf8mb4</strong></p>
+            <ul class="clean-list">
+              <li>22 bảng nghiệp vụ (<code>gamehub</code>)</li>
+              <li>View <code>vw_product_stock</code></li>
+              <li>Cột <code>attributes JSON</code> &amp; <code>product_resources</code></li>
+              <li>VietQR / SePay Webhook API</li>
+              <li>Gmail SMTP bàn giao tự động</li>
+            </ul>
+            <div class="pill-row"><span class="pill amber">localhost:3306</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: METRICS & CHART.JS -->
+    <section class="slide" data-title="Quy mô & Thống kê mã nguồn">
+      <div class="slide-header">
+        <span class="slide-tag">04 · Quy mô hệ thống</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Quy mô triển khai thực tế trong Source Code</h2>
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="kpi-card"><div class="kpi-num">26</div><div class="kpi-lbl">REST Controllers</div></div>
+          <div class="kpi-card"><div class="kpi-num">22 + 1</div><div class="kpi-lbl">Bảng MySQL + View</div></div>
+          <div class="kpi-card"><div class="kpi-num">14</div><div class="kpi-lbl">Angular Pages &amp; Modals</div></div>
+          <div class="kpi-card"><div class="kpi-num">0 Lỗi</div><div class="kpi-lbl">Build javac 21 &amp; ngc 18</div></div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h3>📊 Phân bổ thành phần theo phân hệ</h3>
+            <div class="chart-box"><canvas id="moduleChart"></canvas></div>
+          </div>
+          <div class="card accent-purple">
+            <h3>✅ Các phân hệ nghiệp vụ đã hoàn thiện</h3>
+            <ul class="clean-list">
+              <li><strong>Xác thực &amp; Hồ sơ:</strong> Đăng ký, Đăng nhập JWT, <code>/profile</code>, Đổi mật khẩu.</li>
+              <li><strong>Catalog nâng cao:</strong> Gợi ý tìm kiếm game trực tiếp, lọc 5★/Gems, chi tiết 2 cột.</li>
+              <li><strong>Thương mại số:</strong> Giỏ hàng DB, Coupon, Đặt đơn, Ví nội bộ, VietQR/SePay, Email bàn giao.</li>
+              <li><strong>Quản trị <code>/admin</code>:</strong> 10 tab, lọc từng cột, sắp xếp ASC/DESC, phân trang 10 mục/trang.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: UML & INVENTORY WORKFLOW -->
+    <section class="slide" data-title="Phân tích UML & Luồng kho số">
+      <div class="slide-header">
+        <span class="slide-tag">05 · Phân tích hệ thống (UML)</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Mô hình hóa UML &amp; Vòng đời giao dịch sản phẩm số</h2>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card accent-cyan">
+            <h3>📌 8 Biểu đồ Use Case</h3>
+            <p>Phân rã đầy đủ tác nhân Guest, Customer, Staff, Admin &amp; Payment Provider (UCD-01 → UCD-08) cùng đặc tả chi tiết.</p>
+          </div>
+          <div class="card accent-blue">
+            <h3>📌 11 Biểu đồ Activity</h3>
+            <p>Mô tả rẽ nhánh kiểm tra hợp lệ, đăng nhập JWT, phân quyền, tìm kiếm, quản trị và tạo đơn – thanh toán (AD-01 → AD-11).</p>
+          </div>
+          <div class="card accent-purple">
+            <h3>📌 12 Biểu đồ Sequence</h3>
+            <p>Tương tác tuần tự từ Angular Client → Controller → Service → Repository → MySQL (SD-01 → SD-12).</p>
+          </div>
+        </div>
+        <div class="card accent-green">
+          <h3>🔄 Vòng đời chống bán trùng kho số (<code>product_inventory</code>)</h3>
+          <div class="state-flow">
+            <span class="st-box st-avail">AVAILABLE (Khả dụng)</span>
+            <span>── Đặt đơn (@Transactional) ──▶</span>
+            <span class="st-box st-res">RESERVED (Giữ chỗ)</span>
+            <span>── Thanh toán OK ──▶</span>
+            <span class="st-box st-sold">SOLD (Bàn giao + Email)</span>
+          </div>
+          <p style="text-align:center; font-size:12.5px; color:var(--ink-3);">Nếu khách hủy đơn khi chưa thanh toán (<code>PENDING_PAYMENT</code>), hệ thống tự động giải phóng kho về lại <code>AVAILABLE</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: DATABASE ERD -->
+    <section class="slide" data-title="Thiết kế Cơ sở dữ liệu (ERD)">
+      <div class="slide-header">
+        <span class="slide-tag">06 · Thiết kế Cơ sở dữ liệu</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Sơ đồ ERD thực tế — 22 Bảng + View <code>vw_product_stock</code></h2>
+      <div class="slide-body" style="gap:10px;">
+        <div class="erd-frame">
+          <img src="assets/erd.png" alt="Sơ đồ ERD GameHub 22 bảng" />
+        </div>
+        <div class="pill-row" style="justify-content:center;">
+          <span class="pill">users / roles / user_roles</span>
+          <span class="pill green">games / categories / products / product_resources / product_inventory</span>
+          <span class="pill purple">carts / orders / order_items</span>
+          <span class="pill amber">payments / wallets / coupons / support_tickets</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: UI HOME & LIVE SEARCH DARK MODE -->
+    <section class="slide" data-title="Giao diện Trang chủ & Gợi ý tìm kiếm">
+      <div class="slide-header">
+        <span class="slide-tag">07 · Demo Giao diện Khách hàng</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Trang chủ, Gợi ý tìm kiếm trực tiếp &amp; Dark Gacha Neon Mode</h2>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="shot-frame">
+            <img src="assets/01_home.png" alt="Trang chủ GameHub Light Mode" />
+            <div class="shot-cap">Trang chủ (Chế độ Sáng) · Bộ lọc Game, Danh mục &amp; Tài nguyên 5★</div>
+          </div>
+          <div class="shot-frame">
+            <img src="assets/02_home_dark.png" alt="Dark Mode & Gợi ý tìm kiếm game" />
+            <div class="shot-cap">Dark Gacha Neon Mode · Gợi ý tìm kiếm theo từng ký tự (ảnh + tên game)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: PRODUCT DETAIL & GAMES CATALOG -->
+    <section class="slide" data-title="Chi tiết sản phẩm & Danh mục Game">
+      <div class="slide-header">
+        <span class="slide-tag">08 · Demo Giao diện Khách hàng</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Chi tiết sản phẩm 2 cột &amp; Trang Danh mục Game (<code>/games</code>)</h2>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="shot-frame">
+            <img src="assets/03_detail.png" alt="Modal Chi tiết sản phẩm" />
+            <div class="shot-cap">Modal Chi tiết 2 cột · Thông tin chung, Tài nguyên 5★ &amp; Ghi chú shop</div>
+          </div>
+          <div class="shot-frame">
+            <img src="assets/04_games.png" alt="Trang Danh mục Game" />
+            <div class="shot-cap">Danh mục Game (/games) · Tìm kiếm, Lọc Gacha &amp; Bảng chữ cái A–Z</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: CART, PAYMENT & PROFILE -->
+    <section class="slide" data-title="Giỏ hàng, Thanh toán & Hồ sơ cá nhân">
+      <div class="slide-header">
+        <span class="slide-tag">09 · Giao dịch &amp; Khách hàng</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Giỏ hàng, Thanh toán Ví/VietQR &amp; Hồ sơ cá nhân (<code>/profile</code>)</h2>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="shot-frame">
+            <img src="assets/05_cart.png" alt="Modal Giỏ hàng & Thanh toán" />
+            <div class="shot-cap">Giỏ hàng · Áp mã giảm giá, Thanh toán Ví nội bộ &amp; VietQR SePay</div>
+          </div>
+          <div class="shot-frame">
+            <img src="assets/06_profile.png" alt="Trang Hồ sơ cá nhân" />
+            <div class="shot-cap">Hồ sơ cá nhân (/profile) · Sửa thông tin, Đổi mật khẩu, Nạp ví &amp; Kho acc đã mua</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: ADMIN PANEL -->
+    <section class="slide" data-title="Trung tâm Quản trị Admin">
+      <div class="slide-header">
+        <span class="slide-tag">10 · Trung tâm Quản trị (/admin)</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Dashboard Quản trị &amp; Lọc/Sắp xếp từng cột, Phân trang 10/trang</h2>
+      <div class="slide-body">
+        <div class="grid-2">
+          <div class="shot-frame">
+            <img src="assets/07_admin_dash.png" alt="Admin Dashboard" />
+            <div class="shot-cap">Dashboard · Thống kê doanh thu, đơn hàng &amp; cảnh báo tồn kho sắp hết</div>
+          </div>
+          <div class="shot-frame">
+            <img src="assets/08_admin_prod.png" alt="Admin Quản lý sản phẩm" />
+            <div class="shot-cap">Đồng bộ 6 bảng quản trị · Lọc từng cột, sắp xếp ASC/DESC, phân trang 10 dòng/trang</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: SECURITY & ERROR HANDLING -->
+    <section class="slide" data-title="Bảo mật & Xử lý lỗi">
+      <div class="slide-header">
+        <span class="slide-tag">11 · Bảo mật &amp; Toàn vẹn dữ liệu</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Các cơ chế Bảo mật &amp; Ẩn lỗi kỹ thuật CSDL</h2>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card accent-blue">
+            <h3>🔐 Xác thực &amp; Mật khẩu</h3>
+            <ul class="clean-list">
+              <li>Băm mật khẩu bằng <strong>BCrypt strength 12</strong>, giới hạn 72 byte UTF-8.</li>
+              <li><strong>JWT (JJWT 0.12.6)</strong> xác thực stateless qua <code>JwtAuthFilter</code>.</li>
+              <li><code>authInterceptor</code> tự động đính kèm Bearer token.</li>
+            </ul>
+          </div>
+          <div class="card accent-purple">
+            <h3>🛡️ Phân quyền nhiều lớp</h3>
+            <ul class="clean-list">
+              <li>Backend: <code>SecurityConfig</code> + <code>@EnableMethodSecurity</code>.</li>
+              <li>Frontend: <code>authGuard</code> (<code>/profile</code>) &amp; <code>adminGuard</code> (<code>/admin</code>).</li>
+              <li>Chặn Admin tự khóa, tự xóa hoặc tự gỡ quyền ADMIN.</li>
+            </ul>
+          </div>
+          <div class="card accent-green">
+            <h3>🧹 Xử lý lỗi &amp; Chống trùng</h3>
+            <ul class="clean-list">
+              <li><code>GlobalExceptionHandler</code> ẩn hoàn toàn chi tiết SQL/DB khỏi client (chỉ giữ mã SKU).</li>
+              <li>API công khai không bao giờ trả <code>secret_payload</code>.</li>
+              <li><code>idempotency_key</code> chống cộng/trừ ví lặp.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 13: RESULTS & ROADMAP -->
+    <section class="slide" data-title="Kết quả, Hạn chế & Hướng phát triển">
+      <div class="slide-header">
+        <span class="slide-tag">12 · Kết luận &amp; Lộ trình</span>
+        <span class="slide-brand-mini">WIBU<span>GEM</span> · GameHub</span>
+      </div>
+      <h2 class="s-title">Kết quả đạt được, Hạn chế &amp; Hướng phát triển</h2>
+      <div class="slide-body">
+        <div class="grid-3">
+          <div class="card accent-green">
+            <h3>✅ Kết quả đạt được</h3>
+            <ul class="clean-list">
+              <li>Hoàn thiện Full-stack Spring Boot 4.2 + Angular 18 + MySQL.</li>
+              <li>Chạy ổn định toàn bộ luồng mua hàng, Ví, VietQR/SePay, Email bàn giao.</li>
+              <li>Giao diện hiện đại: Dark Mode, gợi ý tìm kiếm live, Admin 10 tab.</li>
+            </ul>
+          </div>
+          <div class="card accent-amber">
+            <h3>⚠️ Hạn chế hiện tại</h3>
+            <ul class="clean-list">
+              <li>Chưa viết đủ bộ kiểm thử tự động (JUnit/Karma/Playwright).</li>
+              <li>Một số bảng Admin đang phân trang client trên 50 dòng tải về.</li>
+              <li>Secrets mail/JWT cần tách hoàn toàn sang env khi lên production.</li>
+            </ul>
+          </div>
+          <div class="card accent-cyan">
+            <h3>🔭 Hướng phát triển</h3>
+            <ul class="clean-list">
+              <li>Bổ sung Unit/E2E test, đóng gói Docker &amp; CI/CD.</li>
+              <li>Server-side pagination &amp; biểu đồ doanh thu theo ngày/tháng.</li>
+              <li>Kích hoạt lại Review/Favorite &amp; xác thực 2 lớp (2FA) cho Admin.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 14: THANK YOU & Q&A -->
+    <section class="slide" data-title="Cảm ơn & Hỏi đáp">
+      <div class="cover-wrap">
+        <span class="slide-tag">13 · Kết thúc phần trình bày</span>
+        <h1 class="cover-title" style="font-size:clamp(36px, 4.8vw, 62px);">CẢM ƠN THẦY &amp; CÁC BẠN!</h1>
+        <p class="cover-sub">Nhóm 63ITHN rất mong nhận được ý kiến đóng góp và câu hỏi từ Giảng viên hướng dẫn <strong>Nguyễn Trần Hải</strong> cùng Hội đồng.</p>
+        <div class="card accent-cyan" style="max-width:640px; width:100%; align-items:center; margin-top:12px;">
+          <div class="meta-lbl">Sẵn sàng Demo trực tiếp trên Localhost</div>
+          <div class="pill-row" style="justify-content:center;">
+            <span class="pill green">Frontend: http://localhost:4200</span>
+            <span class="pill purple">Backend API: http://localhost:8088</span>
+            <span class="pill amber">Admin Panel: /admin</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div><!-- /.slide-deck -->
+
+  <!-- Navigation Controls -->
+  <div class="nav-controls">
+    <button class="nav-btn" onclick="prevSlide()" title="Slide trước (←)">←</button>
+    <span class="slide-counter"><span id="cur">1</span> / <span id="tot">14</span></span>
+    <button class="nav-btn" onclick="nextSlide()" title="Slide tiếp (→)">→</button>
+    <button class="nav-btn" onclick="toggleOverview()" title="Xem tất cả slide (G)">☰</button>
+    <button class="nav-btn" onclick="toggleFullscreen()" title="Toàn màn hình (F)">⛶</button>
+    <button class="nav-btn" onclick="window.print()" title="In / Xuất PDF (Ctrl+P)">PDF</button>
+  </div>
+
+  <!-- Slide Overview Grid -->
+  <div class="overview-modal" id="overviewModal">
+    <div style="max-width:1200px; margin:0 auto; display:flex; justify-content:space-between; align-items:center;">
+      <h2 style="font-size:20px; color:var(--cyan);">Danh sách tất cả Slide (Bấm để chuyển nhanh)</h2>
+      <button class="nav-btn" onclick="toggleOverview()">✕ Đóng</button>
+    </div>
+    <div class="overview-grid" id="overviewGrid"></div>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let current = 1;
+    const total = slides.length;
+    document.getElementById('tot').textContent = total;
+
+    function showSlide(n) {
+      current = Math.min(Math.max(1, n), total);
+      slides.forEach((s, i) => s.classList.toggle('active', i === current - 1));
+      document.getElementById('cur').textContent = current;
+      document.getElementById('progressBar').style.width = ((current / total) * 100) + '%';
+      renderOverview();
+    }
+
+    function nextSlide() { showSlide(current + 1); }
+    function prevSlide() { showSlide(current - 1); }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+
+    function renderOverview() {
+      const grid = document.getElementById('overviewGrid');
+      grid.innerHTML = slides.map((s, idx) => `
+        <div class="ov-item ${idx + 1 === current ? 'current' : ''}" onclick="showSlide(${idx + 1}); toggleOverview();">
+          <div class="ov-num">SLIDE ${String(idx + 1).padStart(2, '0')}</div>
+          <div class="ov-title">${s.dataset.title || ('Slide ' + (idx + 1))}</div>
+        </div>
+      `).join('');
+    }
+
+    function toggleOverview() {
+      document.getElementById('overviewModal').classList.toggle('open');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); nextSlide(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prevSlide(); }
+      else if (e.key === 'Home') { showSlide(1); }
+      else if (e.key === 'End') { showSlide(total); }
+      else if (e.key.toLowerCase() === 'f') { toggleFullscreen(); }
+      else if (e.key.toLowerCase() === 'g') { toggleOverview(); }
+      else if (e.key === 'Escape') { document.getElementById('overviewModal').classList.remove('open'); }
+    });
+
+    // Chart.js on Slide 5
+    if (window.Chart) {
+      new Chart(document.getElementById('moduleChart'), {
+        type: 'bar',
+        data: {
+          labels: ['Auth & User', 'Catalog & Kho', 'Giỏ & Đơn hàng', 'Ví & Thanh toán', 'Admin & Hỗ trợ'],
+          datasets: [
+            {
+              label: 'Backend Controllers',
+              data: [3, 5, 4, 3, 11],
+              backgroundColor: 'rgba(59, 130, 246, 0.85)',
+              borderRadius: 6
+            },
+            {
+              label: 'Bảng MySQL',
+              data: [3, 6, 4, 5, 4],
+              backgroundColor: 'rgba(34, 211, 238, 0.85)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { labels: { color: '#cbd5e1', font: { family: 'Be Vietnam Pro', size: 12 } } }
+          },
+          scales: {
+            x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { color: 'rgba(148,163,184,0.1)' } },
+            y: { beginAtZero: true, ticks: { color: '#94a3b8', stepSize: 2 }, grid: { color: 'rgba(148,163,184,0.1)' } }
+          }
+        }
+      });
+    }
+
+    showSlide(1);
+  </script>
+</body>
+</html>

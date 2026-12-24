@@ -207,7 +207,7 @@ public class PaymentService {
         if (hasNapVi && resolvedUserId != null) {
             final Long targetUserId = resolvedUserId;
             User user = userRepository.findById(targetUserId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng ID: " + targetUserId));
+                    .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
 
             Payment payment = new Payment();
             payment.setUser(user);

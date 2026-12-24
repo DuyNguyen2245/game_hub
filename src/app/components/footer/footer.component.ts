@@ -69,7 +69,7 @@ import { AuthApiService } from '../../core/services/auth-api.service';
               </li>
               <li>
                 <span class="icon">🛡️</span>
-                <span>Hệ thống bảo hộ: <strong>GameHub Backend Spring Boot 4</strong></span>
+                <span>Hệ thống bảo hộ: <strong>Giao dịch tự động &amp; Bảo mật 24/7</strong></span>
               </li>
             </ul>
           </div>

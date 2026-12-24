@@ -314,7 +314,7 @@ export class AuthApiService {
       return throwError(() => err);
     }
     if (err?.status === 0) {
-      return throwError(() => new Error('Không thể kết nối đến Backend (localhost:8088).'));
+      return throwError(() => new Error('Không thể kết nối đến máy chủ. Vui lòng thử lại sau.'));
     }
     const msg = err?.error?.message || err?.message || fallbackMsg;
     return throwError(() => new Error(msg));
