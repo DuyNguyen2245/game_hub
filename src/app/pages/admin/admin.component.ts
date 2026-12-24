@@ -8,14 +8,16 @@ import { ProductApiService } from '../../core/services/product-api.service';
 import { GameApiService } from '../../core/services/game-api.service';
 import { CategoryApiService } from '../../core/services/category-api.service';
 import { OrderService } from '../../core/services/order.service';
+import { CouponApiService } from '../../core/services/coupon-api.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { ToastService } from '../../core/services/toast.service';
-import { ProductResponse, StockResponse } from '../../core/models/product.model';
+import { InventoryResponse, ProductResourceItem, ProductResponse, StockResponse } from '../../core/models/product.model';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
-import { OrderResponse } from '../../core/models/order.model';
+import { CouponRequest, CouponResponse, OrderResponse } from '../../core/models/order.model';
 import { AdminUserResponse } from '../../core/models/auth.model';
+import { parseSecretFields } from '../../core/utils/secret-parser.util';
 
-type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | 'USERS' | 'STOCK' | 'SETTINGS';
+type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'COUPONS' | 'ORDERS' | 'USERS' | 'STOCK' | 'SETTINGS';
 type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
 
 @Component({
@@ -87,6 +89,16 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
             <span class="icon">🏷️</span>
             <span>Loại sản phẩm</span>
             <span class="badge-count">{{ categories.length }}</span>
+          </button>
+
+          <button 
+            type="button" 
+            class="nav-btn" 
+            [class.active]="activeTab === 'COUPONS'" 
+            (click)="activeTab = 'COUPONS'; sidebarOpen = false">
+            <span class="icon">🎟️</span>
+            <span>Mã giảm giá (Coupon)</span>
+            <span class="badge-count">{{ coupons.length }}</span>
           </button>
 
           <button 
@@ -358,13 +370,292 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                     </div>
                     <div class="form-field full">
                       <label>Mô tả chi tiết</label>
-                      <textarea [(ngModel)]="prodForm.description" rows="3"></textarea>
+                      <textarea [(ngModel)]="prodForm.description" rows="2"></textarea>
+                    </div>
+
+                    <!-- Account Resources Editor -->
+                    <div class="form-field full resource-editor-box">
+                      <div class="resource-editor-head">
+                        <label style="margin: 0;">💎 Tài nguyên có trong tài khoản (dùng để hiển thị, tìm kiếm & sắp xếp)</label>
+                        <div class="resource-preset-btns">
+                          <button type="button" class="action-btn" (click)="applyResourcePreset('REROLL')">⚡ Mẫu Reroll</button>
+                          <button type="button" class="action-btn edit" (click)="applyResourcePreset('ENDGAME')">👑 Mẫu Endgame</button>
+                          <button type="button" class="action-btn" (click)="addResourceRow()">+ Thêm dòng</button>
+                        </div>
+                      </div>
+                      <div class="resource-hint">
+                        Mẹo: Với <strong>Nhân vật</strong> hoặc <strong>Vũ khí / Kiếm</strong>, ngăn cách nhiều món bằng dấu phẩy (VD: <code>Ayaka, Raiden Shogun</code> hoặc <code>Ánh Sáng Đêm Sương Mù, Trượng Hộ Ma</code>).
+                      </div>
+
+                      <div *ngIf="prodResources.length === 0" class="resource-empty">
+                        Chưa có dòng tài nguyên nào. Chọn mẫu nhanh bên trên hoặc bấm <strong>+ Thêm dòng</strong>.
+                      </div>
+
+                      <div *ngFor="let r of prodResources; let i = index" class="resource-row">
+                        <select [(ngModel)]="r.key" (ngModelChange)="onResourceKeyChange(r)" class="res-key-select">
+                          <option value="gems">💎 Gems / Nguyên Thạch</option>
+                          <option value="pulls">🎫 Vé quay (Pulls)</option>
+                          <option value="characters">⭐ Nhân vật</option>
+                          <option value="weapons">⚔️ Vũ khí / Kiếm</option>
+                          <option value="map_progress">🗺️ Tiến trình Map</option>
+                          <option value="level">📈 Cấp độ (AR / UL)</option>
+                          <option value="pity">🎯 Pity / Bảo hiểm</option>
+                          <option value="custom">🔖 Khác (Tùy chỉnh)</option>
+                        </select>
+                        <input type="text" [(ngModel)]="r.label" placeholder="Tên hiển thị" class="res-label-input" />
+                        <input type="text" [(ngModel)]="r.value" [placeholder]="getResourcePlaceholder(r.key)" class="res-val-input" />
+                        <button type="button" class="btn-res-del" (click)="removeResourceRow(i)" title="Xóa dòng">✕</button>
+                      </div>
+                    </div>
+
+                    <!-- Quick Initial Accounts Import when creating new product -->
+                    <div *ngIf="!editingProductId" class="form-field full resource-editor-box" style="margin-top: 6px;">
+                      <ng-container *ngIf="prodForm.type === 'ACCOUNT'; else initKeyBlock">
+                        <div class="resource-editor-head">
+                          <label style="margin: 0;">🔑 Nhập sẵn Tài khoản & Mật khẩu (tùy chọn)</label>
+                          <button type="button" class="action-btn edit" (click)="addInitialAccountRow()">+ Thêm dòng acc</button>
+                        </div>
+                        <div class="resource-hint" style="margin-bottom: 8px;">
+                          Nhập riêng từng ô Tài khoản, Mật khẩu, Email (tùy chọn). Lưu sản phẩm là tự động tạo acc vào kho bán ngay.
+                        </div>
+                        <div *ngIf="prodInitialAccounts.length === 0" class="resource-empty">
+                          Bấm <strong>+ Thêm dòng acc</strong> để nhập sẵn TK/MK ngay khi tạo sản phẩm (hoặc bỏ trống để thêm sau).
+                        </div>
+                        <div *ngFor="let acc of prodInitialAccounts; let i = index" class="acc-cred-grid" style="margin-bottom: 8px;">
+                          <input type="text" [(ngModel)]="acc.accountUsername" placeholder="👤 Tài khoản *" class="res-val-input" />
+                          <input type="text" [(ngModel)]="acc.accountPassword" placeholder="🔑 Mật khẩu *" class="res-val-input" />
+                          <input type="text" [(ngModel)]="acc.accountEmail" placeholder="📧 Email (tùy chọn)" class="res-val-input" />
+                          <input type="text" [(ngModel)]="acc.accountEmailPassword" placeholder="🔐 MK Email (tùy chọn)" class="res-val-input" />
+                          <button type="button" class="btn-res-del" (click)="removeInitialAccountRow(i)" title="Xóa dòng">✕</button>
+                        </div>
+                      </ng-container>
+
+                      <ng-template #initKeyBlock>
+                        <label style="margin-bottom: 4px;">🎟️ Nhập sẵn danh sách Key / Code (tùy chọn — mỗi dòng 1 mã)</label>
+                        <textarea
+                          [(ngModel)]="prodInitialAccountsText"
+                          rows="3"
+                          placeholder="KEY-XXXX-YYYY-ZZZZ&#10;KEY-AAAA-BBBB-CCCC"></textarea>
+                      </ng-template>
                     </div>
                   </div>
                 </div>
                 <div class="modal-footer-custom">
                   <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showProductModal = false">Hủy</button>
                   <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="saveProduct()">Lưu sản phẩm</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Account / Inventory Manager Modal (Quản lý danh sách Acc & chỉnh sửa TK/MK) -->
+            <div *ngIf="showInventoryModal && selectedProductForInventory" class="modal-backdrop-custom">
+              <div class="modal-card-custom" style="max-width: 820px; width: 95%;">
+                <div class="modal-header-custom">
+                  <div>
+                    <h3 style="margin: 0;">🔑 Quản lý Tài khoản / Key — {{ selectedProductForInventory.name }}</h3>
+                    <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                      Game: <strong>{{ selectedProductForInventory.game.name }}</strong> · SKU: <code>{{ selectedProductForInventory.sku }}</code>
+                    </div>
+                  </div>
+                  <button class="btn-close-custom" (click)="closeInventoryModal()">✕</button>
+                </div>
+
+                <div class="modal-body-custom" style="max-height: 75vh; overflow-y: auto;">
+                  <div class="resource-editor-box" style="margin-bottom: 16px;">
+                    <ng-container *ngIf="selectedProductForInventory.type === 'ACCOUNT'; else keyBulkAddBox">
+                      <div style="font-size: 13px; font-weight: 700; color: var(--wg-ink); margin-bottom: 10px;">
+                        ➕ Thêm tài khoản mới vào sản phẩm này (nhập riêng từng trường)
+                      </div>
+                      <div class="form-grid" style="gap: 10px; margin-bottom: 10px;">
+                        <div class="form-field" style="margin: 0;">
+                          <label>👤 Tài khoản (Username / Riot ID) *</label>
+                          <input type="text" [(ngModel)]="invForm.accountUsername" placeholder="VD: wuwa_player01" />
+                        </div>
+                        <div class="form-field" style="margin: 0;">
+                          <label>🔑 Mật khẩu *</label>
+                          <input type="text" [(ngModel)]="invForm.accountPassword" placeholder="VD: Pass@2026!" />
+                        </div>
+                        <div class="form-field" style="margin: 0;">
+                          <label>📧 Email liên kết (tùy chọn)</label>
+                          <input type="text" [(ngModel)]="invForm.accountEmail" placeholder="VD: acc01@gmail.com" />
+                        </div>
+                        <div class="form-field" style="margin: 0;">
+                          <label>🔐 Mật khẩu Email (tùy chọn)</label>
+                          <input type="text" [(ngModel)]="invForm.accountEmailPassword" placeholder="VD: MailPass@2026" />
+                        </div>
+                        <div class="form-field full" style="margin: 0;">
+                          <label>📝 Ghi chú hiển thị (tùy chọn)</label>
+                          <input type="text" [(ngModel)]="invForm.displayNote" placeholder="VD: Acc trắng thông tin, server SEA..." />
+                        </div>
+                      </div>
+                      <div style="display: flex; justify-content: flex-end;">
+                        <button
+                          type="button"
+                          class="btn-pill btn-pill-primary btn-pill-sm"
+                          [disabled]="loadingInventory"
+                          (click)="submitInventory()">
+                          {{ loadingInventory ? 'Đang lưu...' : '+ Thêm tài khoản' }}
+                        </button>
+                      </div>
+                    </ng-container>
+
+                    <ng-template #keyBulkAddBox>
+                      <div style="font-size: 13px; font-weight: 700; color: var(--wg-ink); margin-bottom: 6px;">
+                        ➕ Thêm 1 hoặc nhiều Key / Code kích hoạt (mỗi dòng = 1 mã)
+                      </div>
+                      <textarea
+                        [(ngModel)]="invForm.secretPayload"
+                        rows="3"
+                        style="width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: monospace; font-size: 12px; margin-bottom: 8px;"
+                        placeholder="KEY-XXXX-YYYY-ZZZZ&#10;KEY-AAAA-BBBB-CCCC"></textarea>
+                      <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                        <input
+                          type="text"
+                          [(ngModel)]="invForm.displayNote"
+                          placeholder="Ghi chú chung (VD: Key Steam Global...)"
+                          style="flex: 1; min-width: 220px; height: 34px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" />
+                        <button
+                          type="button"
+                          class="btn-pill btn-pill-primary btn-pill-sm"
+                          [disabled]="loadingInventory"
+                          (click)="submitInventory()">
+                          {{ loadingInventory ? 'Đang lưu...' : '+ Thêm mã' }}
+                        </button>
+                      </div>
+                    </ng-template>
+                  </div>
+
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong style="font-size: 13px;">Danh sách tài khoản hiện có ({{ productAccounts.length }} acc)</strong>
+                    <div style="display: flex; gap: 8px; font-size: 12px;">
+                      <span class="badge-pill badge-stock">Khả dụng: {{ getAvailableStock(selectedProductForInventory.id) }}</span>
+                      <span class="badge-pill" style="background: #fef3c7; color: #b45309;">Đang giữ: {{ getReservedStock(selectedProductForInventory.id) }}</span>
+                      <span class="badge-pill" style="background: #e2e8f0; color: #475569;">Đã bán: {{ getSoldStock(selectedProductForInventory.id) }}</span>
+                    </div>
+                  </div>
+
+                  <div *ngIf="loadingInventory && productAccounts.length === 0" class="empty-hint">
+                    Đang tải danh sách tài khoản...
+                  </div>
+
+                  <div *ngIf="!loadingInventory && productAccounts.length === 0" class="resource-empty">
+                    Sản phẩm này chưa có tài khoản nào trong kho. Hãy thêm ở khung bên trên!
+                  </div>
+
+                  <div *ngFor="let acc of productAccounts" class="acc-inv-card">
+                    <ng-container *ngIf="editingInventoryId !== acc.inventoryId">
+                      <div class="acc-inv-top">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                          <code>{{ acc.inventoryCode || ('#' + acc.inventoryId) }}</code>
+                          <span
+                            class="badge-pill"
+                            [class.badge-stock]="acc.inventoryStatus === 'AVAILABLE'"
+                            [class.badge-hot]="acc.inventoryStatus === 'DISABLED' || acc.inventoryStatus === 'RESERVED'">
+                            {{ acc.inventoryStatus }}
+                          </span>
+                          <span *ngIf="acc.displayNote" style="font-size: 12px; color: var(--wg-ink-3);">· {{ acc.displayNote }}</span>
+                        </div>
+                        <div class="user-actions">
+                          <button type="button" class="action-btn" (click)="copyText(acc.secretPayload || '')">Copy</button>
+                          <button
+                            *ngIf="acc.inventoryStatus !== 'RESERVED'"
+                            type="button"
+                            class="action-btn edit"
+                            (click)="startEditInventory(acc)">
+                            ✏️ Sửa TK/MK
+                          </button>
+                          <button
+                            *ngIf="acc.inventoryStatus === 'AVAILABLE' || acc.inventoryStatus === 'DISABLED'"
+                            type="button"
+                            class="action-btn delete"
+                            (click)="deleteInventoryItem(acc)">
+                            Xóa
+                          </button>
+                        </div>
+                      </div>
+                      <div *ngIf="acc.accountUsername; else rawSecretDisplay" class="acc-cred-display">
+                        <div class="cred-line">
+                          <span class="cred-k">👤 Tài khoản:</span>
+                          <code>{{ acc.accountUsername }}</code>
+                        </div>
+                        <div class="cred-line">
+                          <span class="cred-k">🔑 Mật khẩu:</span>
+                          <code>{{ acc.accountPassword }}</code>
+                        </div>
+                        <div class="cred-line" *ngIf="acc.accountEmail">
+                          <span class="cred-k">📧 Email:</span>
+                          <code>{{ acc.accountEmail }}</code>
+                        </div>
+                        <div class="cred-line" *ngIf="acc.accountEmailPassword">
+                          <span class="cred-k">🔐 MK Email:</span>
+                          <code>{{ acc.accountEmailPassword }}</code>
+                        </div>
+                      </div>
+                      <ng-template #rawSecretDisplay>
+                        <div class="acc-inv-secret">
+                          {{ acc.secretPayload || '(Không có dữ liệu)' }}
+                        </div>
+                      </ng-template>
+                    </ng-container>
+
+                    <ng-container *ngIf="editingInventoryId === acc.inventoryId">
+                      <div style="font-size: 12px; font-weight: 700; color: var(--wg-blue); margin-bottom: 6px;">
+                        ✏️ Chỉnh sửa tài khoản {{ acc.inventoryCode || ('#' + acc.inventoryId) }}
+                      </div>
+                      <div *ngIf="acc.inventoryStatus === 'SOLD'" style="font-size: 11px; color: #b45309; background: #fef3c7; padding: 6px 10px; border-radius: 6px; margin-bottom: 8px;">
+                        ⚠️ Tài khoản này đã bán (SOLD). Chỉ sửa TK/MK nếu cần đính chính thông tin đăng nhập cho khách hàng.
+                      </div>
+                      <div style="display: flex; flex-direction: column; gap: 8px;">
+                        <ng-container *ngIf="selectedProductForInventory.type === 'ACCOUNT' || acc.accountUsername; else editRawPayload">
+                          <div class="form-grid" style="gap: 8px;">
+                            <div class="form-field" style="margin: 0;">
+                              <label>👤 Tài khoản *</label>
+                              <input type="text" [(ngModel)]="editInvForm.accountUsername" placeholder="Tài khoản..." />
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                              <label>🔑 Mật khẩu *</label>
+                              <input type="text" [(ngModel)]="editInvForm.accountPassword" placeholder="Mật khẩu..." />
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                              <label>📧 Email liên kết</label>
+                              <input type="text" [(ngModel)]="editInvForm.accountEmail" placeholder="Email..." />
+                            </div>
+                            <div class="form-field" style="margin: 0;">
+                              <label>🔐 Mật khẩu Email</label>
+                              <input type="text" [(ngModel)]="editInvForm.accountEmailPassword" placeholder="Mật khẩu email..." />
+                            </div>
+                          </div>
+                        </ng-container>
+                        <ng-template #editRawPayload>
+                          <textarea
+                            [(ngModel)]="editInvForm.secretPayload"
+                            rows="2"
+                            style="width: 100%; padding: 8px 10px; border: 1px solid #93c5fd; border-radius: 6px; font-family: monospace; font-size: 12px;"
+                            placeholder="Mã kích hoạt / Key..."></textarea>
+                        </ng-template>
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                          <input
+                            type="text"
+                            [(ngModel)]="editInvForm.displayNote"
+                            placeholder="Ghi chú hiển thị..."
+                            style="flex: 1; min-width: 180px; height: 32px; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;" />
+                          <select
+                            *ngIf="acc.inventoryStatus !== 'SOLD'"
+                            [(ngModel)]="editInvForm.inventoryStatus"
+                            style="height: 32px; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 12px;">
+                            <option value="AVAILABLE">AVAILABLE (Sẵn sàng bán)</option>
+                            <option value="DISABLED">DISABLED (Tạm khóa)</option>
+                          </select>
+                          <button type="button" class="action-btn edit" (click)="saveEditInventory(acc)">💾 Lưu</button>
+                          <button type="button" class="action-btn" (click)="editingInventoryId = null">Hủy</button>
+                        </div>
+                      </div>
+                    </ng-container>
+                  </div>
+                </div>
+
+                <div class="modal-footer-custom">
+                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="closeInventoryModal()">Đóng</button>
                 </div>
               </div>
             </div>
@@ -501,7 +792,9 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                     <td>
                       <div class="user-actions">
                         <button type="button" class="action-btn edit" (click)="editProduct(p)">Sửa</button>
-                        <button type="button" class="action-btn" (click)="openInventoryModal(p)">+ Kho</button>
+                        <button type="button" class="action-btn" (click)="openInventoryModal(p)">
+                          🔑 QL Acc ({{ getAvailableStock(p.id) }})
+                        </button>
                         <button type="button" class="action-btn delete" (click)="toggleProductStatus(p)">
                           {{ p.status === 'ACTIVE' ? 'Ẩn' : 'Hiện' }}
                         </button>
@@ -577,8 +870,45 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                       <input type="text" [(ngModel)]="newGamePublisher" placeholder="HoYoverse, Kuro Games..." />
                     </div>
                     <div class="form-field full">
-                      <label>Ảnh bìa (URL)</label>
-                      <input type="text" [(ngModel)]="newGameCover" placeholder="https://..." />
+                      <label>Ảnh bìa Game (Kéo thả hoặc chọn ảnh)</label>
+                      <div
+                        class="image-dropzone"
+                        [class.dragging]="isDraggingImage"
+                        [class.has-image]="!!newGameCover"
+                        (dragover)="onGameImageDragOver($event)"
+                        (dragleave)="onGameImageDragLeave($event)"
+                        (drop)="onGameImageDrop($event)"
+                        (click)="gameCoverInput.click()">
+                        <input
+                          #gameCoverInput
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          style="display: none;"
+                          (change)="onGameImageSelected($event)" />
+
+                        <ng-container *ngIf="uploadingGameImage">
+                          <div class="dropzone-placeholder">
+                            <span class="dropzone-icon">⏳</span>
+                            <strong>Đang tải ảnh lên máy chủ...</strong>
+                          </div>
+                        </ng-container>
+
+                        <ng-container *ngIf="!uploadingGameImage && newGameCover">
+                          <img [src]="newGameCover" alt="Game Cover Preview" class="dropzone-preview" />
+                          <div class="dropzone-actions" (click)="$event.stopPropagation()">
+                            <button type="button" class="action-btn edit" (click)="gameCoverInput.click()">Đổi ảnh</button>
+                            <button type="button" class="action-btn delete" (click)="clearGameCover()">Xóa ảnh</button>
+                          </div>
+                        </ng-container>
+
+                        <ng-container *ngIf="!uploadingGameImage && !newGameCover">
+                          <div class="dropzone-placeholder">
+                            <span class="dropzone-icon">🖼️</span>
+                            <strong>Kéo thả ảnh bìa vào đây hoặc bấm để chọn tệp</strong>
+                            <small>Hỗ trợ PNG, JPG, WEBP, GIF (tối đa 5MB)</small>
+                          </div>
+                        </ng-container>
+                      </div>
                     </div>
                     <div class="form-field full">
                       <label>Mô tả ngắn</label>
@@ -848,6 +1178,14 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                   </div>
                 </div>
                 <div class="modal-footer-custom">
+                  <button
+                    *ngIf="selectedOrderForSecrets.orderStatus === 'COMPLETED'"
+                    type="button"
+                    class="btn-pill btn-pill-primary btn-pill-sm"
+                    [disabled]="sendingEmailOrderId === selectedOrderForSecrets.orderId"
+                    (click)="sendOrderEmail(selectedOrderForSecrets)">
+                    {{ sendingEmailOrderId === selectedOrderForSecrets.orderId ? 'Đang gửi email...' : '📧 Gửi Key / TK qua Email' }}
+                  </button>
                   <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showSecretsModal = false">Đóng</button>
                 </div>
               </div>
@@ -939,9 +1277,19 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                       </span>
                     </td>
                     <td>
-                      <button type="button" class="action-btn" (click)="viewOrderSecrets(o)">
-                        🔑 Chi tiết
-                      </button>
+                      <div class="user-actions">
+                        <button type="button" class="action-btn" (click)="viewOrderSecrets(o)">
+                          🔑 Chi tiết
+                        </button>
+                        <button
+                          *ngIf="o.orderStatus === 'COMPLETED'"
+                          type="button"
+                          class="action-btn edit"
+                          [disabled]="sendingEmailOrderId === o.orderId"
+                          (click)="sendOrderEmail(o)">
+                          {{ sendingEmailOrderId === o.orderId ? 'Đang gửi...' : '📧 Gửi Email' }}
+                        </button>
+                      </div>
                     </td>
                     <td>
                       <select [ngModel]="o.orderStatus" (ngModelChange)="changeOrderStatus(o, $event)" class="select-status-sm">
@@ -1099,40 +1447,18 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
             </div>
           </div>
 
-          <!-- 7. STOCK REPORT TAB (vw_product_stock) -->
+          <!-- 7. STOCK REPORT TAB (vw_product_stock - Read-Only) -->
           <div *ngIf="activeTab === 'STOCK'" class="view-stock">
             <div class="action-bar">
-              <h3>Báo cáo kiểm kê & Nhập kho sản phẩm số</h3>
-            </div>
-
-            <!-- Add Inventory Modal -->
-            <div *ngIf="showInventoryModal && selectedProductForInventory" class="modal-backdrop-custom">
-              <div class="modal-card-custom">
-                <div class="modal-header-custom">
-                  <h3>Nhập kho: {{ selectedProductForInventory.name }}</h3>
-                  <button class="btn-close-custom" (click)="showInventoryModal = false">✕</button>
-                </div>
-                <div class="modal-body-custom">
-                  <div class="form-grid">
-                    <div class="form-field full">
-                      <label>Mã định danh kho (tùy chọn)</label>
-                      <input type="text" [(ngModel)]="invForm.inventoryCode" placeholder="VD: KEY-VAL-001" />
-                    </div>
-                    <div class="form-field full">
-                      <label>Thông tin tài khoản / Key kích hoạt *</label>
-                      <textarea [(ngModel)]="invForm.secretPayload" rows="3" placeholder="user:pass hoặc mã kích hoạt..."></textarea>
-                    </div>
-                    <div class="form-field full">
-                      <label>Ghi chú hiển thị</label>
-                      <input type="text" [(ngModel)]="invForm.displayNote" placeholder="Acc trắng thông tin..." />
-                    </div>
-                  </div>
-                </div>
-                <div class="modal-footer-custom">
-                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showInventoryModal = false">Hủy</button>
-                  <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="submitInventory()">Nhập kho ngay</button>
+              <div>
+                <h3 style="margin: 0;">Báo cáo kiểm kê tồn kho (Chỉ xem)</h3>
+                <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                  Để thêm hoặc chỉnh sửa TK/MK của từng tài khoản, vui lòng vào mục <strong>Quản lý sản phẩm → 🔑 QL Acc</strong>.
                 </div>
               </div>
+              <button type="button" class="btn-pill btn-pill-outline btn-pill-sm" (click)="activeTab = 'PRODUCTS'">
+                📦 Mở Quản lý sản phẩm →
+              </button>
             </div>
 
             <div class="data-table-container">
@@ -1233,7 +1559,7 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                       </span>
                     </td>
                     <td>
-                      <button type="button" class="action-btn edit" (click)="openInventoryModal(p)">+ Nhập kho</button>
+                      <span style="font-size: 11px; color: var(--wg-ink-3);">Chỉ xem</span>
                     </td>
                   </tr>
                   <tr *ngIf="getFilteredStockProducts().length === 0">
@@ -1252,6 +1578,146 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                   <button type="button" class="pg-btn" [disabled]="getSafeTablePage('stock', getFilteredStockProducts().length) >= getTableTotalPages(getFilteredStockProducts().length)" (click)="setTablePage('stock', getSafeTablePage('stock', getFilteredStockProducts().length) + 1, getFilteredStockProducts().length)">Sau →</button>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- 7B. COUPONS TAB -->
+          <div *ngIf="activeTab === 'COUPONS'" class="view-coupons">
+            <div class="action-bar">
+              <h3>Quản lý Mã giảm giá (Coupon)</h3>
+              <button type="button" class="btn-pill btn-pill-primary" (click)="openCouponCreateModal()">
+                + Tạo mã giảm giá mới
+              </button>
+            </div>
+
+            <!-- Coupon Create / Edit Modal -->
+            <div *ngIf="showCouponModal" class="modal-backdrop-custom">
+              <div class="modal-card-custom">
+                <div class="modal-header-custom">
+                  <h3>{{ editingCouponId ? 'Chỉnh sửa mã giảm giá #' + editingCouponId : 'Tạo mã giảm giá mới' }}</h3>
+                  <button class="btn-close-custom" (click)="showCouponModal = false">✕</button>
+                </div>
+                <div class="modal-body-custom">
+                  <div class="form-grid">
+                    <div class="form-field">
+                      <label>Mã Coupon *</label>
+                      <input type="text" [(ngModel)]="couponForm.couponCode" placeholder="VD: WIBUGEM10" style="text-transform: uppercase;" />
+                    </div>
+                    <div class="form-field">
+                      <label>Trạng thái</label>
+                      <select [(ngModel)]="couponForm.couponStatus">
+                        <option value="ACTIVE">ACTIVE (Đang hoạt động)</option>
+                        <option value="INACTIVE">INACTIVE (Tạm tắt)</option>
+                        <option value="EXPIRED">EXPIRED (Hết hạn)</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label>Loại giảm giá *</label>
+                      <select [(ngModel)]="couponForm.discountType">
+                        <option value="PERCENT">Phần trăm (%)</option>
+                        <option value="FIXED">Số tiền cố định (VNĐ)</option>
+                      </select>
+                    </div>
+                    <div class="form-field">
+                      <label>{{ couponForm.discountType === 'PERCENT' ? 'Mức giảm (%) *' : 'Số tiền giảm (VNĐ) *' }}</label>
+                      <input type="number" [(ngModel)]="couponForm.discountValue" [placeholder]="couponForm.discountType === 'PERCENT' ? 'VD: 10' : 'VD: 50000'" />
+                    </div>
+                    <div class="form-field">
+                      <label>Đơn hàng tối thiểu (VNĐ)</label>
+                      <input type="number" [(ngModel)]="couponForm.minimumOrderValue" placeholder="0 nếu không giới hạn" />
+                    </div>
+                    <div class="form-field" *ngIf="couponForm.discountType === 'PERCENT'">
+                      <label>Giảm tối đa (VNĐ)</label>
+                      <input type="number" [(ngModel)]="couponForm.maximumDiscount" placeholder="Bỏ trống nếu không trần" />
+                    </div>
+                    <div class="form-field">
+                      <label>Tổng lượt sử dụng tối đa</label>
+                      <input type="number" [(ngModel)]="couponForm.usageLimit" placeholder="Bỏ trống = không giới hạn" />
+                    </div>
+                    <div class="form-field">
+                      <label>Giới hạn mỗi người dùng *</label>
+                      <input type="number" [(ngModel)]="couponForm.perUserLimit" min="1" />
+                    </div>
+                    <div class="form-field">
+                      <label>Bắt đầu hiệu lực</label>
+                      <input type="datetime-local" [(ngModel)]="couponForm.startsAt" />
+                    </div>
+                    <div class="form-field">
+                      <label>Hết hạn lúc</label>
+                      <input type="datetime-local" [(ngModel)]="couponForm.expiresAt" />
+                    </div>
+                    <div class="form-field full">
+                      <label>Mô tả ngắn</label>
+                      <input type="text" [(ngModel)]="couponForm.description" placeholder="VD: Giảm 10% tối đa 50k cho mọi đơn hàng..." />
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer-custom">
+                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showCouponModal = false">Hủy</button>
+                  <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="saveCoupon()">{{ editingCouponId ? 'Cập nhật mã' : 'Tạo mã ngay' }}</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã Coupon</th>
+                    <th>Mức giảm</th>
+                    <th>Điều kiện</th>
+                    <th>Đã dùng</th>
+                    <th>Hiệu lực</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let cp of coupons">
+                    <td>
+                      <code style="font-size: 13px; font-weight: 700;">{{ cp.couponCode }}</code>
+                      <div *ngIf="cp.description" style="font-size: 11px; color: var(--wg-ink-3); margin-top: 2px;">{{ cp.description }}</div>
+                    </td>
+                    <td>
+                      <strong class="text-blue">
+                        {{ cp.discountType === 'PERCENT' ? (cp.discountValue + '%') : ((cp.discountValue | number:'1.0-0') + 'đ') }}
+                      </strong>
+                      <div *ngIf="cp.discountType === 'PERCENT' && cp.maximumDiscount" style="font-size: 11px; color: var(--wg-ink-3);">
+                        Tối đa {{ cp.maximumDiscount | number:'1.0-0' }}đ
+                      </div>
+                    </td>
+                    <td>
+                      <div style="font-size: 12px;">Đơn từ: <strong>{{ (cp.minimumOrderValue || 0) | number:'1.0-0' }}đ</strong></div>
+                      <div style="font-size: 11px; color: var(--wg-ink-3);">Mỗi khách: {{ cp.perUserLimit }} lượt</div>
+                    </td>
+                    <td>
+                      <strong>{{ cp.usedCount }}</strong> / {{ cp.usageLimit ? cp.usageLimit : '∞' }}
+                    </td>
+                    <td style="font-size: 12px;">
+                      <div *ngIf="cp.startsAt">Từ: {{ cp.startsAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                      <div *ngIf="cp.expiresAt">Đến: {{ cp.expiresAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                      <span *ngIf="!cp.startsAt && !cp.expiresAt" style="color: var(--wg-ink-3);">Không giới hạn</span>
+                    </td>
+                    <td>
+                      <span class="badge-pill" [class.badge-stock]="cp.couponStatus === 'ACTIVE'" [class.badge-hot]="cp.couponStatus !== 'ACTIVE'">
+                        {{ cp.couponStatus }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="user-actions">
+                        <button type="button" class="action-btn edit" (click)="editCoupon(cp)">Sửa</button>
+                        <button type="button" class="action-btn" (click)="toggleCouponStatus(cp)">
+                          {{ cp.couponStatus === 'ACTIVE' ? 'Tắt' : 'Bật' }}
+                        </button>
+                        <button type="button" class="action-btn delete" (click)="deleteCoupon(cp)">Xóa</button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr *ngIf="coupons.length === 0">
+                    <td colspan="7" class="empty-hint">Chưa có mã giảm giá nào trong database. Bấm "+ Tạo mã giảm giá mới" để thêm!</td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
 
@@ -1285,28 +1751,6 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                 </div>
               </div>
 
-              <!-- Payment Config -->
-              <div class="settings-card">
-                <div class="settings-card-head">
-                  <span class="settings-icon">💳</span>
-                  <h3>Cài đặt thanh toán</h3>
-                </div>
-                <div class="settings-body">
-                  <div class="form-field">
-                    <label>Số tài khoản ngân hàng (MB Bank)</label>
-                    <input type="text" [(ngModel)]="settings.bankAccount" />
-                  </div>
-                  <div class="form-field">
-                    <label>Chủ tài khoản</label>
-                    <input type="text" [(ngModel)]="settings.bankOwner" />
-                  </div>
-                  <div class="form-field">
-                    <label>Giới hạn số dư ví tối đa (VNĐ)</label>
-                    <input type="number" [(ngModel)]="settings.maxWalletBalance" />
-                  </div>
-                </div>
-              </div>
-
               <!-- Coupon Config -->
               <div class="settings-card">
                 <div class="settings-card-head">
@@ -1314,24 +1758,21 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                   <h3>Mã khuyến mãi (Coupon)</h3>
                 </div>
                 <div class="settings-body">
-                  <div class="coupon-list">
-                    <div class="coupon-item">
-                      <code>WIBUGEM</code>
-                      <span>Giảm 10% tổng đơn hàng</span>
-                      <span class="badge-pill badge-stock">ACTIVE</span>
-                    </div>
-                    <div class="coupon-item">
-                      <code>GAMEHUB</code>
-                      <span>Giảm 50.000đ cố định</span>
-                      <span class="badge-pill badge-stock">ACTIVE</span>
-                    </div>
-                    <div class="coupon-item">
-                      <code>NEWUSER</code>
-                      <span>Giảm 20% cho tài khoản mới</span>
-                      <span class="badge-pill" style="background:#f1f5f9; color:#64748b">INACTIVE</span>
+                  <div class="coupon-list" *ngIf="coupons.length > 0; else noCouponsHint">
+                    <div *ngFor="let cp of coupons.slice(0, 5)" class="coupon-item">
+                      <code>{{ cp.couponCode }}</code>
+                      <span>
+                        {{ cp.discountType === 'PERCENT' ? ('Giảm ' + cp.discountValue + '%') : ('Giảm ' + (cp.discountValue | number:'1.0-0') + 'đ') }}
+                      </span>
+                      <span class="badge-pill" [class.badge-stock]="cp.couponStatus === 'ACTIVE'">{{ cp.couponStatus }}</span>
                     </div>
                   </div>
-                  <p class="settings-hint">💡 Chỉnh sửa coupon trực tiếp trong <code>cart.service.ts</code> khi kết nối backend thật.</p>
+                  <ng-template #noCouponsHint>
+                    <p class="settings-hint">Chưa có mã giảm giá nào.</p>
+                  </ng-template>
+                  <button type="button" class="btn-pill btn-pill-outline btn-pill-sm" style="margin-top: 10px;" (click)="activeTab = 'COUPONS'">
+                    Quản lý tất cả mã giảm giá →
+                  </button>
                 </div>
               </div>
 
@@ -2346,8 +2787,205 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
       padding-top: 16px;
       border-top: 1px solid var(--wg-border);
     }
+
+    /* IMAGE DROPZONE */
+    .image-dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      background: #f8fafc;
+      padding: 18px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 130px;
+    }
+    .image-dropzone:hover,
+    .image-dropzone.dragging {
+      border-color: var(--wg-blue);
+      background: #eff6ff;
+    }
+    .image-dropzone.has-image {
+      padding: 12px;
+      border-style: solid;
+      border-color: #cbd5e1;
+      background: #ffffff;
+    }
+    .dropzone-placeholder {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--wg-ink-2);
+      font-size: 13px;
+    }
+    .dropzone-placeholder small {
+      font-size: 11.5px;
+      color: var(--wg-ink-3);
+    }
+    .dropzone-icon {
+      font-size: 28px;
+    }
+    .dropzone-preview {
+      max-height: 160px;
+      max-width: 100%;
+      border-radius: 8px;
+      object-fit: cover;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+    }
+    .dropzone-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    /* RESOURCE & INVENTORY ACCOUNT EDITOR */
+    .resource-editor-box {
+      background: #f8fafc;
+      border: 1px solid var(--wg-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 4px;
+    }
+    .resource-editor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .resource-preset-btns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .resource-hint {
+      font-size: 11.5px;
+      color: var(--wg-ink-3);
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
+    .resource-hint code {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 11px;
+    }
+    .resource-empty {
+      font-size: 12px;
+      color: var(--wg-ink-3);
+      text-align: center;
+      padding: 12px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    .resource-row {
+      display: grid;
+      grid-template-columns: 165px 150px 1fr 32px;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .res-key-select,
+    .res-label-input,
+    .res-val-input {
+      height: 34px;
+      padding: 0 8px;
+      border: 1px solid var(--wg-border-input);
+      border-radius: 6px;
+      font-size: 12px;
+      background: #ffffff;
+      width: 100%;
+    }
+    .btn-res-del {
+      width: 32px;
+      height: 34px;
+      border: 1px solid #fca5a5;
+      background: #fee2e2;
+      color: #dc2626;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .acc-cred-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr 32px;
+      gap: 6px;
+      align-items: center;
+    }
+    .acc-inv-card {
+      background: #ffffff;
+      border: 1px solid var(--wg-border);
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .acc-inv-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .acc-inv-secret {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: monospace;
+      font-size: 12px;
+      color: var(--wg-ink);
+      word-break: break-all;
+    }
+    .acc-cred-display {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .cred-line {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    .cred-k {
+      color: var(--wg-ink-3);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .cred-line code {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-size: 11.5px;
+      color: var(--wg-ink);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     @media (max-width: 768px) {
       .settings-grid { grid-template-columns: 1fr; }
+      .resource-row { grid-template-columns: 1fr; }
+      .acc-cred-grid { grid-template-columns: 1fr; }
+      .acc-cred-display { grid-template-columns: 1fr; }
     }
   `]
 })
@@ -2360,6 +2998,7 @@ export class AdminComponent implements OnInit {
   products: ProductResponse[] = [];
   games: GameResponse[] = [];
   categories: CategoryResponse[] = [];
+  coupons: CouponResponse[] = [];
   orders: OrderResponse[] = [];
   users: AdminUserResponse[] = [];
   stockMap: Record<number, StockResponse> = {};
@@ -2450,6 +3089,14 @@ export class AdminComponent implements OnInit {
     status: 'ACTIVE' as 'DRAFT' | 'ACTIVE' | 'HIDDEN',
     description: ''
   };
+  prodResources: ProductResourceItem[] = [];
+  prodInitialAccountsText = '';
+  prodInitialAccounts: {
+    accountUsername: string;
+    accountPassword: string;
+    accountEmail: string;
+    accountEmailPassword: string;
+  }[] = [];
 
   // Game Modal Form
   showGameModal = false;
@@ -2460,12 +3107,30 @@ export class AdminComponent implements OnInit {
   newGameCover = '';
   newGameDesc = '';
   newGameStatus: 'ACTIVE' | 'HIDDEN' = 'ACTIVE';
+  isDraggingImage = false;
+  uploadingGameImage = false;
 
-  // Inventory Modal Form
+  // Inventory Modal Form (Account / Key Manager)
   showInventoryModal = false;
   selectedProductForInventory: ProductResponse | null = null;
+  loadingInventory = false;
+  productAccounts: InventoryResponse[] = [];
+  editingInventoryId: number | null = null;
+  editInvForm = {
+    accountUsername: '',
+    accountPassword: '',
+    accountEmail: '',
+    accountEmailPassword: '',
+    secretPayload: '',
+    displayNote: '',
+    inventoryStatus: 'AVAILABLE' as 'AVAILABLE' | 'DISABLED'
+  };
   invForm = {
     inventoryCode: '',
+    accountUsername: '',
+    accountPassword: '',
+    accountEmail: '',
+    accountEmailPassword: '',
     secretPayload: '',
     displayNote: ''
   };
@@ -2475,6 +3140,7 @@ export class AdminComponent implements OnInit {
   orderFilterStatus = 'ALL';
   showSecretsModal = false;
   selectedOrderForSecrets: OrderResponse | null = null;
+  sendingEmailOrderId: number | null = null;
 
   // Category Modal Form
   showCategoryModal = false;
@@ -2486,16 +3152,30 @@ export class AdminComponent implements OnInit {
     status: 'ACTIVE' as 'ACTIVE' | 'HIDDEN'
   };
 
+  // Coupon Modal Form
+  showCouponModal = false;
+  editingCouponId: number | null = null;
+  couponForm = {
+    couponCode: '',
+    description: '',
+    discountType: 'PERCENT' as 'PERCENT' | 'FIXED',
+    discountValue: 10,
+    minimumOrderValue: 0,
+    maximumDiscount: undefined as number | undefined,
+    usageLimit: undefined as number | undefined,
+    perUserLimit: 1,
+    startsAt: '',
+    expiresAt: '',
+    couponStatus: 'ACTIVE' as 'ACTIVE' | 'INACTIVE' | 'EXPIRED'
+  };
+
   // Settings
   private readonly SETTINGS_KEY = 'wg_gamehub_admin_settings';
   settings = {
     shopName: 'WibuGem · GameHub',
     shopSlogan: 'Shop Reroll & Tài Khoản Game Uy Tín Số 1',
     supportUrl: 'https://m.me/wibugem',
-    contactEmail: 'support@wibugem.com',
-    bankAccount: '0564567765',
-    bankOwner: 'NGUYEN VAN ADMIN',
-    maxWalletBalance: 10000000
+    contactEmail: 'support@wibugem.com'
   };
 
   private defaultSettings() {
@@ -2503,10 +3183,7 @@ export class AdminComponent implements OnInit {
       shopName: 'WibuGem · GameHub',
       shopSlogan: 'Shop Reroll & Tài Khoản Game Uy Tín Số 1',
       supportUrl: 'https://m.me/wibugem',
-      contactEmail: 'support@wibugem.com',
-      bankAccount: '0564567765',
-      bankOwner: 'NGUYEN VAN ADMIN',
-      maxWalletBalance: 10000000
+      contactEmail: 'support@wibugem.com'
     };
   }
 
@@ -2535,6 +3212,7 @@ export class AdminComponent implements OnInit {
     private productService: ProductApiService,
     private gameService: GameApiService,
     private catService: CategoryApiService,
+    private couponService: CouponApiService,
     private orderService: OrderService,
     private toast: ToastService,
     private router: Router
@@ -2596,6 +3274,14 @@ export class AdminComponent implements OnInit {
         }
       });
 
+    this.couponService.getAdminCoupons()
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        if (res?.data) {
+          this.coupons = res.data;
+        }
+      });
+
     this.orderService.getAdminOrders(undefined, 0, 50)
       .pipe(catchError(() => of(null)))
       .subscribe(res => {
@@ -2647,6 +3333,7 @@ export class AdminComponent implements OnInit {
       case 'PRODUCTS': return 'Quản lý kho sản phẩm';
       case 'GAMES': return 'Danh mục Game';
       case 'CATEGORIES': return 'Loại sản phẩm';
+      case 'COUPONS': return 'Mã giảm giá (Coupon)';
       case 'ORDERS': return 'Đơn hàng & Giao dịch';
       case 'USERS': return 'Người dùng & Phân quyền';
       case 'STOCK': return 'Kiểm kê tồn kho';
@@ -3268,6 +3955,9 @@ export class AdminComponent implements OnInit {
       status: 'ACTIVE',
       description: ''
     };
+    this.prodResources = [];
+    this.prodInitialAccounts = [];
+    this.prodInitialAccountsText = '';
     this.showProductModal = true;
   }
 
@@ -3287,7 +3977,88 @@ export class AdminComponent implements OnInit {
       status: p.status,
       description: p.description || ''
     };
+    this.prodResources = (p.resources || []).map(r => ({
+      key: r.key,
+      label: r.label,
+      value: r.value,
+      numericValue: r.numericValue,
+      sortOrder: r.sortOrder
+    }));
+    this.prodInitialAccounts = [];
+    this.prodInitialAccountsText = '';
     this.showProductModal = true;
+  }
+
+  applyResourcePreset(preset: 'REROLL' | 'ENDGAME'): void {
+    if (preset === 'REROLL') {
+      this.prodResources = [
+        { key: 'gems', label: 'Gems / Nguyên Thạch', value: '45,000', sortOrder: 1 },
+        { key: 'pulls', label: 'Vé quay (Pulls)', value: '120', sortOrder: 2 },
+        { key: 'level', label: 'Cấp độ (AR / UL)', value: 'AR 10', sortOrder: 3 },
+        { key: 'pity', label: 'Pity / Bảo hiểm', value: 'Chưa mở bảo hiểm (0/80)', sortOrder: 4 }
+      ];
+    } else {
+      this.prodResources = [
+        { key: 'characters', label: 'Nhân vật 5 sao', value: '', sortOrder: 1 },
+        { key: 'weapons', label: 'Vũ khí / Kiếm 5 sao', value: '', sortOrder: 2 },
+        { key: 'level', label: 'Cấp độ (AR / UL)', value: 'AR 58', sortOrder: 3 },
+        { key: 'map_progress', label: 'Tiến trình Map', value: '85%', sortOrder: 4 },
+        { key: 'gems', label: 'Gems / Nguyên Thạch', value: '10,000', sortOrder: 5 }
+      ];
+    }
+  }
+
+  addResourceRow(): void {
+    this.prodResources.push({
+      key: 'gems',
+      label: 'Gems / Nguyên Thạch',
+      value: '',
+      sortOrder: this.prodResources.length + 1
+    });
+  }
+
+  removeResourceRow(index: number): void {
+    this.prodResources.splice(index, 1);
+  }
+
+  onResourceKeyChange(r: ProductResourceItem): void {
+    const defaultLabels: Record<string, string> = {
+      gems: 'Gems / Nguyên Thạch',
+      pulls: 'Vé quay (Pulls)',
+      characters: 'Nhân vật 5 sao',
+      weapons: 'Vũ khí / Kiếm 5 sao',
+      map_progress: 'Tiến trình Map',
+      level: 'Cấp độ (AR / UL)',
+      pity: 'Pity / Bảo hiểm',
+      custom: 'Thông tin thêm'
+    };
+    r.label = defaultLabels[r.key] || 'Thông tin thêm';
+  }
+
+  getResourcePlaceholder(key: string): string {
+    switch (key) {
+      case 'gems': return 'VD: 45,000 Nguyên Thạch';
+      case 'pulls': return 'VD: 120 Intertwined Fate';
+      case 'characters': return 'VD: Ayaka C2, Raiden Shogun, Furina';
+      case 'weapons': return 'VD: Ánh Sáng Đêm Sương Mù, Trượng Hộ Ma';
+      case 'map_progress': return 'VD: 92% (Full Mondstadt & Liyue)';
+      case 'level': return 'VD: AR 58 hoặc UL 70';
+      case 'pity': return 'VD: 65/80 có bảo hiểm';
+      default: return 'Nhập giá trị tài nguyên...';
+    }
+  }
+
+  addInitialAccountRow(): void {
+    this.prodInitialAccounts.push({
+      accountUsername: '',
+      accountPassword: '',
+      accountEmail: '',
+      accountEmailPassword: ''
+    });
+  }
+
+  removeInitialAccountRow(index: number): void {
+    this.prodInitialAccounts.splice(index, 1);
   }
 
   saveProduct(): void {
@@ -3295,6 +4066,15 @@ export class AdminComponent implements OnInit {
       this.toast.error('Vui lòng nhập tên và mã SKU.');
       return;
     }
+
+    const resources = this.prodResources
+      .filter(r => r.key && r.label.trim() && r.value.trim())
+      .map((r, idx) => ({
+        key: r.key,
+        label: r.label.trim(),
+        value: r.value.trim(),
+        sortOrder: idx + 1
+      }));
 
     const slug = this.prodForm.slug.trim() || this.toSlug(this.prodForm.name);
     const req = {
@@ -3310,15 +4090,67 @@ export class AdminComponent implements OnInit {
       description: this.prodForm.description,
       price: this.prodForm.price,
       salePrice: this.prodForm.salePrice || undefined,
-      productStatus: this.prodForm.status
+      productStatus: this.prodForm.status,
+      resources
     };
 
+    const isCreating = !this.editingProductId;
     const obs$ = this.editingProductId
       ? this.productService.updateProduct(this.editingProductId, req)
       : this.productService.createProduct(req);
 
     obs$.subscribe({
-      next: () => {
+      next: res => {
+        const createdId = res?.data?.id;
+        if (isCreating && createdId) {
+          if (this.prodForm.type === 'ACCOUNT') {
+            const validAccounts = this.prodInitialAccounts.filter(
+              a => a.accountUsername.trim() && a.accountPassword.trim()
+            );
+            if (validAccounts.length > 0) {
+              const calls = validAccounts.map(a =>
+                this.productService.addInventory({
+                  productId: createdId,
+                  accountUsername: a.accountUsername.trim(),
+                  accountPassword: a.accountPassword.trim(),
+                  accountEmail: a.accountEmail.trim() || undefined,
+                  accountEmailPassword: a.accountEmailPassword.trim() || undefined
+                }).pipe(catchError(() => of(null)))
+              );
+              forkJoin(calls).subscribe(results => {
+                const okCount = results.filter(Boolean).length;
+                this.toast.success(`Đã tạo sản phẩm và nhập ${okCount}/${validAccounts.length} tài khoản vào kho!`);
+                this.showProductModal = false;
+                this.refreshAllData();
+              });
+              return;
+            }
+          } else {
+            const lines = this.prodInitialAccountsText
+              .split(/\r?\n/)
+              .map(l => l.trim())
+              .filter(Boolean);
+            if (lines.length > 0) {
+              this.productService.bulkAddInventory({
+                productId: createdId,
+                secretPayloads: lines
+              }).subscribe({
+                next: () => {
+                  this.toast.success(`Đã tạo sản phẩm và nhập ${lines.length} mã vào kho!`);
+                  this.showProductModal = false;
+                  this.refreshAllData();
+                },
+                error: () => {
+                  this.toast.info('Đã tạo sản phẩm, nhưng lỗi khi nhập sẵn mã kho. Bạn có thể thêm trong mục QL Acc.');
+                  this.showProductModal = false;
+                  this.refreshAllData();
+                }
+              });
+              return;
+            }
+          }
+        }
+
         this.toast.success('Đã lưu sản phẩm thành công!');
         this.showProductModal = false;
         this.refreshAllData();
@@ -3342,36 +4174,206 @@ export class AdminComponent implements OnInit {
     });
   }
 
-  // ─── INVENTORY MODAL ───────────────────────────────────────────────────
+  // ─── ACCOUNT / INVENTORY MANAGER MODAL ─────────────────────────────────
   openInventoryModal(p: ProductResponse): void {
     this.selectedProductForInventory = p;
+    this.editingInventoryId = null;
     this.invForm = {
       inventoryCode: `${p.sku}-${Date.now().toString().slice(-4)}`,
+      accountUsername: '',
+      accountPassword: '',
+      accountEmail: '',
+      accountEmailPassword: '',
       secretPayload: '',
       displayNote: ''
     };
     this.showInventoryModal = true;
+    this.loadProductAccounts(p.id);
+  }
+
+  closeInventoryModal(): void {
+    this.showInventoryModal = false;
+    this.editingInventoryId = null;
+    this.selectedProductForInventory = null;
+    this.productAccounts = [];
+  }
+
+  loadProductAccounts(productId: number): void {
+    this.loadingInventory = true;
+    this.productService.getInventoryByProduct(productId, 0, 100)
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        this.loadingInventory = false;
+        this.productAccounts = res?.data?.content || [];
+      });
   }
 
   submitInventory(): void {
-    if (!this.selectedProductForInventory || !this.invForm.secretPayload.trim()) {
-      this.toast.error('Vui lòng nhập thông tin tài khoản / mã kích hoạt.');
+    if (!this.selectedProductForInventory) return;
+    const product = this.selectedProductForInventory;
+
+    if (product.type === 'ACCOUNT') {
+      if (!this.invForm.accountUsername.trim() || !this.invForm.accountPassword.trim()) {
+        this.toast.error('Vui lòng nhập đầy đủ Tài khoản và Mật khẩu.');
+        return;
+      }
+
+      this.loadingInventory = true;
+      this.productService.addInventory({
+        productId: product.id,
+        accountUsername: this.invForm.accountUsername.trim(),
+        accountPassword: this.invForm.accountPassword.trim(),
+        accountEmail: this.invForm.accountEmail.trim() || undefined,
+        accountEmailPassword: this.invForm.accountEmailPassword.trim() || undefined,
+        displayNote: this.invForm.displayNote.trim() || undefined
+      }).subscribe({
+        next: () => {
+          this.toast.success('Đã thêm tài khoản vào kho!');
+          this.invForm = {
+            inventoryCode: `${product.sku}-${Date.now().toString().slice(-4)}`,
+            accountUsername: '',
+            accountPassword: '',
+            accountEmail: '',
+            accountEmailPassword: '',
+            secretPayload: '',
+            displayNote: ''
+          };
+          this.loadProductAccounts(product.id);
+          this.loadAllProductStocks();
+        },
+        error: err => {
+          this.loadingInventory = false;
+          this.toast.error(err?.error?.message || err?.message || 'Lỗi khi thêm tài khoản.');
+        }
+      });
       return;
     }
 
-    this.productService.addInventory({
-      productId: this.selectedProductForInventory.id,
-      inventoryCode: this.invForm.inventoryCode.trim() || undefined,
-      secretPayload: this.invForm.secretPayload.trim(),
-      displayNote: this.invForm.displayNote.trim() || undefined
-    }).subscribe({
+    const lines = this.invForm.secretPayload
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+
+    if (lines.length === 0) {
+      this.toast.error('Vui lòng nhập ít nhất 1 mã kích hoạt / Key.');
+      return;
+    }
+
+    this.loadingInventory = true;
+    const onSuccess = () => {
+      this.toast.success(`Đã nhập ${lines.length} mã vào kho thành công!`);
+      this.invForm.secretPayload = '';
+      this.invForm.displayNote = '';
+      this.loadProductAccounts(product.id);
+      this.loadAllProductStocks();
+    };
+    const onError = (err: any) => {
+      this.loadingInventory = false;
+      this.toast.error(err?.error?.message || err?.message || 'Lỗi khi nhập kho.');
+    };
+
+    if (lines.length > 1) {
+      this.productService.bulkAddInventory({
+        productId: product.id,
+        secretPayloads: lines,
+        displayNote: this.invForm.displayNote.trim() || undefined
+      }).subscribe({ next: onSuccess, error: onError });
+    } else {
+      this.productService.addInventory({
+        productId: product.id,
+        secretPayload: lines[0],
+        displayNote: this.invForm.displayNote.trim() || undefined
+      }).subscribe({ next: onSuccess, error: onError });
+    }
+  }
+
+  startEditInventory(acc: InventoryResponse): void {
+    this.editingInventoryId = acc.inventoryId;
+    let username = acc.accountUsername || '';
+    let password = acc.accountPassword || '';
+    let email = acc.accountEmail || '';
+    let emailPassword = acc.accountEmailPassword || '';
+
+    if (!username && acc.secretPayload && this.selectedProductForInventory?.type === 'ACCOUNT') {
+      const parsed = parseSecretFields(acc.secretPayload);
+      for (const f of parsed) {
+        const lbl = f.label.toLowerCase();
+        if (!username && (lbl.includes('tài khoản') || lbl.includes('riot'))) username = f.value;
+        else if (!password && lbl === 'mật khẩu') password = f.value;
+        else if (!email && lbl.includes('email') && !lbl.includes('mật khẩu')) email = f.value;
+        else if (!emailPassword && lbl.includes('mật khẩu email')) emailPassword = f.value;
+      }
+    }
+
+    this.editInvForm = {
+      accountUsername: username,
+      accountPassword: password,
+      accountEmail: email,
+      accountEmailPassword: emailPassword,
+      secretPayload: acc.secretPayload || '',
+      displayNote: acc.displayNote || '',
+      inventoryStatus: acc.inventoryStatus === 'DISABLED' ? 'DISABLED' : 'AVAILABLE'
+    };
+  }
+
+  saveEditInventory(acc: InventoryResponse): void {
+    if (!this.selectedProductForInventory) return;
+    const isAccountMode = this.selectedProductForInventory.type === 'ACCOUNT' || !!acc.accountUsername;
+
+    if (isAccountMode) {
+      if (!this.editInvForm.accountUsername.trim() || !this.editInvForm.accountPassword.trim()) {
+        this.toast.error('Tài khoản và Mật khẩu không được để trống.');
+        return;
+      }
+    } else if (!this.editInvForm.secretPayload.trim()) {
+      this.toast.error('Nội dung mã kích hoạt / Key không được để trống.');
+      return;
+    }
+
+    const req = isAccountMode
+      ? {
+          accountUsername: this.editInvForm.accountUsername.trim(),
+          accountPassword: this.editInvForm.accountPassword.trim(),
+          accountEmail: this.editInvForm.accountEmail.trim(),
+          accountEmailPassword: this.editInvForm.accountEmailPassword.trim(),
+          displayNote: this.editInvForm.displayNote.trim(),
+          inventoryStatus: acc.inventoryStatus === 'SOLD' ? undefined : this.editInvForm.inventoryStatus
+        }
+      : {
+          secretPayload: this.editInvForm.secretPayload.trim(),
+          displayNote: this.editInvForm.displayNote.trim(),
+          inventoryStatus: acc.inventoryStatus === 'SOLD' ? undefined : this.editInvForm.inventoryStatus
+        };
+
+    this.productService.updateInventory(acc.inventoryId, req).subscribe({
       next: () => {
-        this.toast.success('Nhập kho thành công!');
-        this.showInventoryModal = false;
+        this.toast.success('Đã cập nhật thông tin tài khoản!');
+        this.editingInventoryId = null;
+        if (this.selectedProductForInventory) {
+          this.loadProductAccounts(this.selectedProductForInventory.id);
+        }
         this.loadAllProductStocks();
       },
       error: err => {
-        this.toast.error(err?.error?.message || err?.message || 'Lỗi khi nhập kho.');
+        this.toast.error(err?.error?.message || err?.message || 'Không thể cập nhật tài khoản.');
+      }
+    });
+  }
+
+  deleteInventoryItem(acc: InventoryResponse): void {
+    if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản ${acc.inventoryCode || '#' + acc.inventoryId}?`)) {
+      return;
+    }
+    this.productService.deleteInventory(acc.inventoryId).subscribe({
+      next: () => {
+        this.toast.info('Đã xóa tài khoản khỏi kho.');
+        if (this.selectedProductForInventory) {
+          this.loadProductAccounts(this.selectedProductForInventory.id);
+        }
+        this.loadAllProductStocks();
+      },
+      error: err => {
+        this.toast.error(err?.error?.message || err?.message || 'Không thể xóa tài khoản.');
       }
     });
   }
@@ -3385,6 +4387,8 @@ export class AdminComponent implements OnInit {
     this.newGameCover = '';
     this.newGameDesc = '';
     this.newGameStatus = 'ACTIVE';
+    this.isDraggingImage = false;
+    this.uploadingGameImage = false;
     this.showGameModal = true;
   }
 
@@ -3396,7 +4400,69 @@ export class AdminComponent implements OnInit {
     this.newGameCover = g.coverUrl || '';
     this.newGameDesc = g.description || '';
     this.newGameStatus = g.status;
+    this.isDraggingImage = false;
+    this.uploadingGameImage = false;
     this.showGameModal = true;
+  }
+
+  onGameImageDragOver(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingImage = true;
+  }
+
+  onGameImageDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingImage = false;
+  }
+
+  onGameImageDrop(event: DragEvent): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.isDraggingImage = false;
+    const file = event.dataTransfer?.files?.[0];
+    if (file) {
+      this.handleGameImageFile(file);
+    }
+  }
+
+  onGameImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (file) {
+      this.handleGameImageFile(file);
+    }
+    input.value = '';
+  }
+
+  handleGameImageFile(file: File): void {
+    const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      this.toast.error('Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      this.toast.error('Kích thước ảnh không được vượt quá 5MB.');
+      return;
+    }
+
+    this.uploadingGameImage = true;
+    this.gameService.uploadGameImage(file).subscribe({
+      next: res => {
+        this.uploadingGameImage = false;
+        this.newGameCover = res.data.url;
+        this.toast.success('Đã tải ảnh bìa lên máy chủ!');
+      },
+      error: err => {
+        this.uploadingGameImage = false;
+        this.toast.error(err?.message || 'Lỗi khi tải ảnh lên máy chủ.');
+      }
+    });
+  }
+
+  clearGameCover(): void {
+    this.newGameCover = '';
   }
 
   deleteGame(gameId: number): void {
@@ -3434,6 +4500,10 @@ export class AdminComponent implements OnInit {
   }
 
   saveGame(): void {
+    if (this.uploadingGameImage) {
+      this.toast.info('Đang tải ảnh lên, vui lòng đợi trong giây lát...');
+      return;
+    }
     if (!this.newGameName.trim()) {
       this.toast.error('Vui lòng nhập tên game.');
       return;
@@ -3470,6 +4540,22 @@ export class AdminComponent implements OnInit {
   viewOrderSecrets(o: OrderResponse): void {
     this.selectedOrderForSecrets = o;
     this.showSecretsModal = true;
+  }
+
+  sendOrderEmail(o: OrderResponse): void {
+    if (this.sendingEmailOrderId === o.orderId) return;
+    this.sendingEmailOrderId = o.orderId;
+    this.orderService.sendAdminOrderEmail(o.orderId).subscribe({
+      next: res => {
+        this.sendingEmailOrderId = null;
+        const email = res?.data?.email ? ` (${res.data.email})` : '';
+        this.toast.success(`📧 Đã gửi thông tin Key / TK đơn #${o.orderCode} qua email${email}!`);
+      },
+      error: err => {
+        this.sendingEmailOrderId = null;
+        this.toast.error(err?.error?.message || err?.message || 'Không thể gửi email bàn giao.');
+      }
+    });
   }
 
   changeOrderStatus(o: OrderResponse, newStatus: string): void {
@@ -3601,6 +4687,124 @@ export class AdminComponent implements OnInit {
         },
         error: err => {
           this.toast.error(err?.error?.message || err?.message || 'Không thể xóa danh mục.');
+        }
+      });
+    }
+  }
+
+  // ─── COUPON CRUD ─────────────────────────────────────────────────────────
+  openCouponCreateModal(): void {
+    this.editingCouponId = null;
+    this.couponForm = {
+      couponCode: '',
+      description: '',
+      discountType: 'PERCENT',
+      discountValue: 10,
+      minimumOrderValue: 0,
+      maximumDiscount: undefined,
+      usageLimit: undefined,
+      perUserLimit: 1,
+      startsAt: '',
+      expiresAt: '',
+      couponStatus: 'ACTIVE'
+    };
+    this.showCouponModal = true;
+  }
+
+  editCoupon(cp: CouponResponse): void {
+    this.editingCouponId = cp.couponId;
+    this.couponForm = {
+      couponCode: cp.couponCode,
+      description: cp.description || '',
+      discountType: cp.discountType,
+      discountValue: cp.discountValue,
+      minimumOrderValue: cp.minimumOrderValue || 0,
+      maximumDiscount: cp.maximumDiscount ?? undefined,
+      usageLimit: cp.usageLimit ?? undefined,
+      perUserLimit: cp.perUserLimit || 1,
+      startsAt: cp.startsAt ? cp.startsAt.slice(0, 16) : '',
+      expiresAt: cp.expiresAt ? cp.expiresAt.slice(0, 16) : '',
+      couponStatus: cp.couponStatus
+    };
+    this.showCouponModal = true;
+  }
+
+  private normalizeDateTimeLocal(val?: string): string | null {
+    if (!val || !val.trim()) return null;
+    const trimmed = val.trim();
+    return trimmed.length === 16 ? `${trimmed}:00` : trimmed;
+  }
+
+  saveCoupon(): void {
+    const code = this.couponForm.couponCode.trim().toUpperCase();
+    if (!code) {
+      this.toast.error('Vui lòng nhập mã Coupon.');
+      return;
+    }
+    if (!this.couponForm.discountValue || this.couponForm.discountValue <= 0) {
+      this.toast.error('Mức giảm giá phải lớn hơn 0.');
+      return;
+    }
+    if (this.couponForm.discountType === 'PERCENT' && this.couponForm.discountValue > 100) {
+      this.toast.error('Mức giảm theo phần trăm không được vượt quá 100%.');
+      return;
+    }
+
+    const req: CouponRequest = {
+      couponCode: code,
+      description: this.couponForm.description.trim() || undefined,
+      discountType: this.couponForm.discountType,
+      discountValue: Number(this.couponForm.discountValue),
+      minimumOrderValue: Number(this.couponForm.minimumOrderValue) || 0,
+      maximumDiscount:
+        this.couponForm.discountType === 'PERCENT' && this.couponForm.maximumDiscount
+          ? Number(this.couponForm.maximumDiscount)
+          : null,
+      usageLimit: this.couponForm.usageLimit ? Number(this.couponForm.usageLimit) : null,
+      perUserLimit: Number(this.couponForm.perUserLimit) || 1,
+      startsAt: this.normalizeDateTimeLocal(this.couponForm.startsAt),
+      expiresAt: this.normalizeDateTimeLocal(this.couponForm.expiresAt),
+      couponStatus: this.couponForm.couponStatus
+    };
+
+    const obs$ = this.editingCouponId
+      ? this.couponService.updateCoupon(this.editingCouponId, req)
+      : this.couponService.createCoupon(req);
+
+    obs$.subscribe({
+      next: () => {
+        this.toast.success(this.editingCouponId ? `Đã cập nhật mã ${code}!` : `Đã tạo mã giảm giá ${code}!`);
+        this.showCouponModal = false;
+        this.refreshAllData();
+      },
+      error: err => {
+        this.toast.error(err?.error?.message || err?.message || 'Lỗi khi lưu mã giảm giá.');
+      }
+    });
+  }
+
+  toggleCouponStatus(cp: CouponResponse): void {
+    const nextStatus = cp.couponStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    this.couponService.updateCouponStatus(cp.couponId, nextStatus).subscribe({
+      next: () => {
+        this.toast.info(`Đã chuyển trạng thái mã ${cp.couponCode} thành ${nextStatus}.`);
+        this.refreshAllData();
+      },
+      error: err => {
+        this.toast.error(err?.error?.message || err?.message || 'Không thể đổi trạng thái mã giảm giá.');
+      }
+    });
+  }
+
+  deleteCoupon(cp: CouponResponse): void {
+    if (confirm(`Bạn có chắc chắn muốn xóa mã giảm giá ${cp.couponCode}?`)) {
+      this.couponService.deleteCoupon(cp.couponId).subscribe({
+        next: () => {
+          this.toast.info(`Đã xóa mã giảm giá ${cp.couponCode}.`);
+          this.refreshAllData();
+        },
+        error: err => {
+          this.toast.error(err?.error?.message || err?.message || 'Không thể xóa mã giảm giá.');
         }
       });
     }

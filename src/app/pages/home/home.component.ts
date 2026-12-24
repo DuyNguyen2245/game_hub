@@ -8,7 +8,7 @@ import { ProductApiService } from '../../core/services/product-api.service';
 import { CartService } from '../../core/services/cart.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
-import { ProductResponse, ProductSortOption } from '../../core/models/product.model';
+import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSortOption } from '../../core/models/product.model';
 
 @Component({
   selector: 'app-home',
@@ -202,12 +202,83 @@ import { ProductResponse, ProductSortOption } from '../../core/models/product.mo
             <!-- Sort By Select -->
             <div class="sort-box">
               <span class="sort-label">Sắp xếp:</span>
-              <select [(ngModel)]="productSort" (change)="loadProducts()" class="select-pill">
+              <select [(ngModel)]="productSort" (change)="currentPage = 0; loadProducts()" class="select-pill">
                 <option value="latest">Mới nhất</option>
                 <option value="price-asc">Giá: Thấp đến cao</option>
                 <option value="price-desc">Giá: Cao đến thấp</option>
+                <option value="gems-desc">💎 Gems: Nhiều nhất</option>
+                <option value="pulls-desc">🎫 Vé quay: Nhiều nhất</option>
+                <option value="chars-desc">⭐ Nhân vật: Nhiều nhất</option>
+                <option value="weapons-desc">⚔️ Vũ khí / Kiếm: Nhiều nhất</option>
+                <option value="map-desc">🗺️ Tiến trình Map: Cao nhất</option>
+                <option value="level-desc">📈 Cấp độ AR/UL: Cao nhất</option>
                 <option value="name">Tên: A - Z</option>
               </select>
+            </div>
+          </div>
+
+          <!-- Account Resource Search & Facets Bar -->
+          <div class="resource-filter-panel">
+            <div class="rf-top-row">
+              <div class="rf-search-wrap">
+                <span class="icon">⚔️</span>
+                <input
+                  type="text"
+                  [(ngModel)]="resourceTermsInput"
+                  (keyup.enter)="applyResourceFilter()"
+                  placeholder="Lọc theo nhân vật, kiếm/vũ khí, tiến trình map... (dùng dấu phẩy để kết hợp, VD: Ayaka, Ánh Sáng Đêm Sương Mù)" />
+              </div>
+
+              <select [(ngModel)]="minGems" (change)="applyResourceFilter()" class="select-pill rf-gems-select">
+                <option [ngValue]="undefined">💎 Gems: Tất cả</option>
+                <option [ngValue]="10000">💎 ≥ 10,000 Gems</option>
+                <option [ngValue]="20000">💎 ≥ 20,000 Gems</option>
+                <option [ngValue]="50000">💎 ≥ 50,000 Gems</option>
+                <option [ngValue]="100000">💎 ≥ 100,000 Gems</option>
+              </select>
+
+              <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="applyResourceFilter()">
+                Lọc tài nguyên
+              </button>
+
+              <button
+                *ngIf="hasActiveResourceFilters()"
+                type="button"
+                class="btn-clear-rf"
+                (click)="clearResourceFilters()">
+                ✕ Xóa lọc
+              </button>
+            </div>
+
+            <!-- Clickable Quick Facets (Characters & Weapons from DB) -->
+            <div *ngIf="resourceFacets.characters.length > 0 || resourceFacets.weapons.length > 0" class="rf-facets-wrap">
+              <div *ngIf="resourceFacets.characters.length > 0" class="rf-facet-group">
+                <span class="rf-facet-label">⭐ Nhân vật:</span>
+                <div class="rf-facet-chips">
+                  <button
+                    type="button"
+                    *ngFor="let ch of resourceFacets.characters"
+                    class="rf-chip"
+                    [class.active]="isFacetSelected(ch)"
+                    (click)="toggleFacetTerm(ch)">
+                    {{ ch }}
+                  </button>
+                </div>
+              </div>
+
+              <div *ngIf="resourceFacets.weapons.length > 0" class="rf-facet-group">
+                <span class="rf-facet-label">⚔️ Vũ khí / Kiếm:</span>
+                <div class="rf-facet-chips">
+                  <button
+                    type="button"
+                    *ngFor="let wp of resourceFacets.weapons"
+                    class="rf-chip weapon"
+                    [class.active]="isFacetSelected(wp)"
+                    (click)="toggleFacetTerm(wp)">
+                    {{ wp }}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -253,6 +324,19 @@ import { ProductResponse, ProductSortOption } from '../../core/models/product.mo
                   <span *ngIf="p.platform" class="spec-tag highlight">{{ p.platform }}</span>
                   <span *ngIf="p.region" class="spec-tag">{{ p.region }}</span>
                 </div>
+
+                <!-- Account Resources Preview List -->
+                <ul *ngIf="p.resources?.length" class="card-resource-list">
+                  <li *ngFor="let r of getCardResources(p)" class="card-res-row" [title]="r.label + ': ' + r.value">
+                    <span class="cr-label">{{ getResourceIcon(r.key) }} {{ r.label }}:</span>
+                    <strong class="cr-val" [class.cr-gems]="r.key === 'gems'" [class.cr-char]="r.key === 'characters'" [class.cr-weapon]="r.key === 'weapons'">
+                      {{ formatCardResource(r) }}
+                    </strong>
+                  </li>
+                  <li *ngIf="(p.resources?.length || 0) > 3" class="card-res-more">
+                    + {{ (p.resources?.length || 0) - 3 }} mục tài nguyên khác...
+                  </li>
+                </ul>
 
                 <!-- Footer: Stock & Price -->
                 <div class="wg-acc-foot">
@@ -1012,6 +1096,148 @@ import { ProductResponse, ProductSortOption } from '../../core/models/product.mo
       font-size: 13px;
       color: var(--wg-ink-3);
     }
+    .resource-filter-panel {
+      background: #ffffff;
+      border: 1px solid var(--wg-border);
+      border-radius: var(--wg-radius);
+      padding: 14px 16px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .rf-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .rf-search-wrap {
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--wg-border);
+      border-radius: var(--wg-radius-pill);
+      padding: 0 14px;
+      height: 38px;
+    }
+    .rf-search-wrap input {
+      border: none;
+      background: transparent;
+      outline: none;
+      width: 100%;
+      font-size: 13px;
+      color: var(--wg-ink);
+    }
+    .rf-gems-select {
+      height: 38px;
+    }
+    .btn-clear-rf {
+      border: 1px solid #fecaca;
+      background: #fef2f2;
+      color: #dc2626;
+      border-radius: var(--wg-radius-pill);
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .rf-facets-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+    }
+    .rf-facet-group {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .rf-facet-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wg-ink-2);
+      padding-top: 4px;
+      white-space: nowrap;
+    }
+    .rf-facet-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      flex: 1;
+    }
+    .rf-chip {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: var(--wg-ink-2);
+      border-radius: var(--wg-radius-pill);
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .rf-chip:hover {
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .rf-chip.active {
+      background: var(--wg-blue);
+      border-color: var(--wg-blue);
+      color: #ffffff;
+    }
+    .rf-chip.weapon.active {
+      background: #7c3aed;
+      border-color: #7c3aed;
+      color: #ffffff;
+    }
+    .card-resource-list {
+      list-style: none;
+      margin: 8px 0 10px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .card-res-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      line-height: 1.35;
+    }
+    .cr-label {
+      color: var(--wg-ink-3);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cr-val {
+      color: var(--wg-ink);
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: right;
+    }
+    .cr-val.cr-gems { color: #1d4ed8; }
+    .cr-val.cr-char { color: #b45309; }
+    .cr-val.cr-weapon { color: #6d28d9; }
+    .card-res-more {
+      font-size: 10px;
+      color: var(--wg-blue);
+      font-weight: 600;
+      text-align: right;
+      margin-top: 2px;
+    }
   `]
 })
 export class HomeComponent implements OnInit {
@@ -1031,6 +1257,10 @@ export class HomeComponent implements OnInit {
   selectedGameId?: number;
   selectedCategoryId?: number;
   productKeyword = '';
+  resourceTermsInput = '';
+  selectedFacetTerms: string[] = [];
+  minGems?: number;
+  resourceFacets: ProductResourceFacets = { characters: [], weapons: [] };
   productSort: ProductSortOption = 'latest';
 
   // Pagination
@@ -1068,6 +1298,7 @@ export class HomeComponent implements OnInit {
       }
 
       this.currentPage = 0;
+      this.loadResourceFacets();
       this.loadProducts();
 
       if (gameIdParam !== undefined || qParam !== undefined) {
@@ -1104,6 +1335,26 @@ export class HomeComponent implements OnInit {
     });
   }
 
+  loadResourceFacets(): void {
+    this.productService.getResourceFacets(this.selectedGameId).subscribe({
+      next: res => {
+        this.resourceFacets = res.data || { characters: [], weapons: [] };
+      },
+      error: () => {
+        this.resourceFacets = { characters: [], weapons: [] };
+      }
+    });
+  }
+
+  private getCombinedResourceTerms(): string | undefined {
+    const manual = this.resourceTermsInput
+      .split(/[,;|]/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    const merged = Array.from(new Set([...manual, ...this.selectedFacetTerms]));
+    return merged.length > 0 ? merged.join(', ') : undefined;
+  }
+
   loadProducts(): void {
     this.loadingProducts = true;
     this.productService.getActiveProducts(
@@ -1112,7 +1363,9 @@ export class HomeComponent implements OnInit {
       this.productKeyword,
       this.currentPage,
       this.pageSize,
-      this.productSort
+      this.productSort,
+      this.getCombinedResourceTerms(),
+      this.minGems
     ).subscribe({
       next: res => {
         this.loadingProducts = false;
@@ -1169,7 +1422,9 @@ export class HomeComponent implements OnInit {
     } else {
       this.selectedGameId = gameId;
     }
+    this.selectedFacetTerms = [];
     this.currentPage = 0;
+    this.loadResourceFacets();
     this.loadProducts();
 
     // Smooth scroll down to products section
@@ -1181,8 +1436,63 @@ export class HomeComponent implements OnInit {
 
   clearGameFilter(): void {
     this.selectedGameId = undefined;
+    this.selectedFacetTerms = [];
+    this.currentPage = 0;
+    this.loadResourceFacets();
+    this.loadProducts();
+  }
+
+  applyResourceFilter(): void {
     this.currentPage = 0;
     this.loadProducts();
+  }
+
+  toggleFacetTerm(term: string): void {
+    const idx = this.selectedFacetTerms.findIndex(t => t.toLowerCase() === term.toLowerCase());
+    if (idx >= 0) {
+      this.selectedFacetTerms.splice(idx, 1);
+    } else {
+      this.selectedFacetTerms.push(term);
+    }
+    this.currentPage = 0;
+    this.loadProducts();
+  }
+
+  isFacetSelected(term: string): boolean {
+    return this.selectedFacetTerms.some(t => t.toLowerCase() === term.toLowerCase());
+  }
+
+  hasActiveResourceFilters(): boolean {
+    return !!(this.resourceTermsInput.trim() || this.selectedFacetTerms.length > 0 || this.minGems);
+  }
+
+  clearResourceFilters(): void {
+    this.resourceTermsInput = '';
+    this.selectedFacetTerms = [];
+    this.minGems = undefined;
+    this.currentPage = 0;
+    this.loadProducts();
+  }
+
+  getCardResources(product: ProductResponse): ProductResourceItem[] {
+    return (product.resources || []).slice(0, 3);
+  }
+
+  getResourceIcon(key: string): string {
+    switch (key) {
+      case 'gems': return '💎';
+      case 'pulls': return '🎫';
+      case 'characters': return '⭐';
+      case 'weapons': return '⚔️';
+      case 'map_progress': return '🗺️';
+      case 'level': return '📈';
+      case 'pity': return '🎯';
+      default: return '🔖';
+    }
+  }
+
+  formatCardResource(r: ProductResourceItem): string {
+    return r.value.length > 34 ? r.value.slice(0, 34) + '…' : r.value;
   }
 
   getSelectedGameName(): string {
@@ -1200,7 +1510,12 @@ export class HomeComponent implements OnInit {
     this.selectedGameId = undefined;
     this.selectedCategoryId = undefined;
     this.productKeyword = '';
+    this.resourceTermsInput = '';
+    this.selectedFacetTerms = [];
+    this.minGems = undefined;
+    this.productSort = 'latest';
     this.currentPage = 0;
+    this.loadResourceFacets();
     this.loadProducts();
   }
 

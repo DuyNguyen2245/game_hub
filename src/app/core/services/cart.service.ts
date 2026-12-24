@@ -69,6 +69,7 @@ export class CartService {
       if (res.success && res.data) {
         this.itemsSubject.next(res.data.items || []);
         this.grandTotalSubject.next(res.data.grandTotal || 0);
+        this.revalidateActiveCouponSilently();
         this.toast.success(`Đã thêm "${productName.slice(0, 30)}" vào giỏ!`);
       } else {
         this.toast.error(res.message || 'Không thể thêm sản phẩm vào giỏ.');
@@ -88,6 +89,7 @@ export class CartService {
       if (res?.success && res.data) {
         this.itemsSubject.next(res.data.items || []);
         this.grandTotalSubject.next(res.data.grandTotal || 0);
+        this.revalidateActiveCouponSilently();
       } else if (res && !res.success) {
         this.toast.error(res.message);
       }
@@ -105,6 +107,7 @@ export class CartService {
       if (res?.success && res.data) {
         this.itemsSubject.next(res.data.items || []);
         this.grandTotalSubject.next(res.data.grandTotal || 0);
+        this.revalidateActiveCouponSilently();
         this.toast.info('Đã xóa sản phẩm khỏi giỏ hàng.');
       }
     });
@@ -174,5 +177,25 @@ export class CartService {
   removeCoupon(): void {
     this.couponSubject.next(null);
     this.toast.info('Đã hủy áp dụng mã giảm giá.');
+  }
+
+  private revalidateActiveCouponSilently(): void {
+    const active = this.couponSubject.value;
+    if (!active) return;
+    const subtotal = this.getSubtotal();
+    if (subtotal <= 0) {
+      this.couponSubject.next(null);
+      return;
+    }
+    this.http.post<ApiResponse<CouponValidateResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.couponsValidate}`,
+      { couponCode: active.couponCode, orderTotal: subtotal }
+    ).pipe(catchError(() => of(null))).subscribe(res => {
+      if (res?.success && res.data) {
+        this.couponSubject.next(res.data);
+      } else {
+        this.couponSubject.next(null);
+      }
+    });
   }
 }

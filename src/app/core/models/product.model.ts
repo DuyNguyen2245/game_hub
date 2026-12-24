@@ -23,6 +23,11 @@ export interface ProductResourceItem {
   sortOrder?: number;
 }
 
+export interface ProductResourceFacets {
+  characters: string[];
+  weapons: string[];
+}
+
 export interface ProductImageItem {
   id?: number;
   imageUrl: string;
@@ -69,6 +74,7 @@ export interface ProductRequest {
   price: number;
   salePrice?: number;
   productStatus: 'DRAFT' | 'ACTIVE' | 'HIDDEN';
+  resources?: ProductResourceItem[];
 }
 
 export interface StockResponse {
@@ -81,7 +87,11 @@ export interface StockResponse {
 export interface AddInventoryRequest {
   productId: number;
   inventoryCode?: string;
-  secretPayload: string;
+  accountUsername?: string;
+  accountPassword?: string;
+  accountEmail?: string;
+  accountEmailPassword?: string;
+  secretPayload?: string;
   displayNote?: string;
 }
 
@@ -90,9 +100,43 @@ export interface InventoryResponse {
   productId: number;
   productName: string;
   inventoryCode?: string;
+  accountUsername?: string | null;
+  accountPassword?: string | null;
+  accountEmail?: string | null;
+  accountEmailPassword?: string | null;
+  secretPayload?: string;
   displayNote?: string;
   inventoryStatus: 'AVAILABLE' | 'RESERVED' | 'SOLD' | 'DISABLED';
+  orderItemId?: number | null;
+  soldAt?: string | null;
   createdAt?: string;
 }
 
-export type ProductSortOption = 'latest' | 'price-asc' | 'price-desc' | 'name';
+export interface UpdateInventoryRequest {
+  inventoryCode?: string;
+  accountUsername?: string;
+  accountPassword?: string;
+  accountEmail?: string;
+  accountEmailPassword?: string;
+  secretPayload?: string;
+  displayNote?: string;
+  inventoryStatus?: 'AVAILABLE' | 'DISABLED';
+}
+
+export interface BulkAddInventoryRequest {
+  productId: number;
+  secretPayloads: string[];
+  displayNote?: string;
+}
+
+export type ProductSortOption =
+  | 'latest'
+  | 'price-asc'
+  | 'price-desc'
+  | 'name'
+  | 'gems-desc'
+  | 'pulls-desc'
+  | 'chars-desc'
+  | 'weapons-desc'
+  | 'map-desc'
+  | 'level-desc';

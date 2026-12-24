@@ -100,6 +100,10 @@ export class AuthApiService {
     return !!this.getToken() && !!this.currentUserSubject.value;
   }
 
+  getCurrentUser(): RegisterResponse | null {
+    return this.currentUserSubject.value;
+  }
+
   setCurrentUser(user: RegisterResponse): void {
     localStorage.setItem(this.userKey, JSON.stringify(user));
     this.currentUserSubject.next(user);

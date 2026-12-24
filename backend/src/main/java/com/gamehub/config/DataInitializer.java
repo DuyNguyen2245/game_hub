@@ -9,11 +9,16 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 /**
  * Tự động kiểm tra và khởi tạo các role cùng tài khoản mặc định khi ứng dụng khởi động.
  */
 @Component
 public class DataInitializer implements CommandLineRunner {
+
+    private static final String LEGACY_PLACEHOLDER_HASH =
+            "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -54,36 +59,63 @@ public class DataInitializer implements CommandLineRunner {
             return roleRepository.save(r);
         });
 
-        // 2. Luôn đồng bộ tài khoản mẫu nguyenvana@example.com (Đầy đủ quyền CUSTOMER, STAFF, ADMIN để test)
+        // 2. Tự động đổi toàn bộ hash placeholder mẫu từ SQL sang BCrypt thật của "matkhau123"
+        String realSeedHash = passwordEncoder.encode("matkhau123");
+        List<User> allUsers = userRepository.findAll();
+        for (User u : allUsers) {
+            if (LEGACY_PLACEHOLDER_HASH.equals(u.getPasswordHash())) {
+                u.setPasswordHash(realSeedHash);
+                userRepository.save(u);
+            }
+        }
+
+        // 3. Tài khoản khách mẫu nguyenvana@example.com (chỉ giữ quyền CUSTOMER)
         User customer = userRepository.findByEmailIgnoreCase("nguyenvana@example.com")
                 .orElseGet(() -> {
                     User u = new User();
                     u.setEmail("nguyenvana@example.com");
+                    u.setFullName("Nguyễn Văn A");
+                    u.setPhone("0912345678");
+                    u.setPasswordHash(realSeedHash);
+                    u.setUserStatus(UserStatus.ACTIVE);
                     return u;
                 });
-        customer.setFullName("Nguyen Van A");
-        customer.setPhone("0912345678");
-        customer.setPasswordHash(passwordEncoder.encode("matkhau123"));
-        customer.setUserStatus(UserStatus.ACTIVE);
         customer.getRoles().clear();
         customer.getRoles().add(customerRole);
-        customer.getRoles().add(staffRole);
-        customer.getRoles().add(adminRole);
         userRepository.save(customer);
 
-        // 3. Luôn đồng bộ tài khoản mẫu admin@gamehub.com (matkhau123)
+        // 4. Tài khoản admin@gamehub.com (quyền ADMIN, matkhau123)
         User admin = userRepository.findByEmailIgnoreCase("admin@gamehub.com")
                 .orElseGet(() -> {
                     User u = new User();
                     u.setEmail("admin@gamehub.com");
+                    u.setFullName("Administrator");
+                    u.setPhone("0900000001");
+                    u.setPasswordHash(realSeedHash);
+                    u.setUserStatus(UserStatus.ACTIVE);
                     return u;
                 });
-        admin.setFullName("Administrator");
-        admin.setPhone("0900000001");
-        admin.setPasswordHash(passwordEncoder.encode("matkhau123"));
+        admin.setPasswordHash(realSeedHash);
         admin.setUserStatus(UserStatus.ACTIVE);
         admin.getRoles().clear();
         admin.getRoles().add(adminRole);
         userRepository.save(admin);
+
+        // 5. Tài khoản staff@gamehub.com (quyền STAFF, matkhau123)
+        User staff = userRepository.findByEmailIgnoreCase("staff@gamehub.com")
+                .orElseGet(() -> {
+                    User u = new User();
+                    u.setEmail("staff@gamehub.com");
+                    u.setFullName("Nhân viên Hỗ trợ");
+                    u.setPhone("0901000001");
+                    u.setPasswordHash(realSeedHash);
+                    u.setUserStatus(UserStatus.ACTIVE);
+                    return u;
+                });
+        staff.setPasswordHash(realSeedHash);
+        staff.setUserStatus(UserStatus.ACTIVE);
+        staff.getRoles().clear();
+        staff.getRoles().add(staffRole);
+        userRepository.save(staff);
     }
 }
