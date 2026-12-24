@@ -20,6 +20,18 @@ public class ProductInventory {
     @Column(name = "inventory_code", unique = true, length = 80)
     private String inventoryCode;
 
+    @Column(name = "account_username", length = 200)
+    private String accountUsername;
+
+    @Column(name = "account_password", length = 255)
+    private String accountPassword;
+
+    @Column(name = "account_email", length = 200)
+    private String accountEmail;
+
+    @Column(name = "account_email_password", length = 255)
+    private String accountEmailPassword;
+
     @Column(name = "secret_payload_encrypted", nullable = false, columnDefinition = "LONGTEXT")
     private String secretPayloadEncrypted;
 
@@ -56,6 +68,14 @@ public class ProductInventory {
     public void setProduct(Product product) { this.product = product; }
     public String getInventoryCode() { return inventoryCode; }
     public void setInventoryCode(String inventoryCode) { this.inventoryCode = inventoryCode; }
+    public String getAccountUsername() { return accountUsername; }
+    public void setAccountUsername(String accountUsername) { this.accountUsername = accountUsername; }
+    public String getAccountPassword() { return accountPassword; }
+    public void setAccountPassword(String accountPassword) { this.accountPassword = accountPassword; }
+    public String getAccountEmail() { return accountEmail; }
+    public void setAccountEmail(String accountEmail) { this.accountEmail = accountEmail; }
+    public String getAccountEmailPassword() { return accountEmailPassword; }
+    public void setAccountEmailPassword(String accountEmailPassword) { this.accountEmailPassword = accountEmailPassword; }
     public String getSecretPayloadEncrypted() { return secretPayloadEncrypted; }
     public void setSecretPayloadEncrypted(String secretPayloadEncrypted) { this.secretPayloadEncrypted = secretPayloadEncrypted; }
     public String getDisplayNote() { return displayNote; }

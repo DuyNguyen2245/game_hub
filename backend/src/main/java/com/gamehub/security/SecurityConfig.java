@@ -37,18 +37,21 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
-                // Đăng ký & đăng nhập: công khai
+                // Đăng ký, đăng nhập & webhook thanh toán: công khai
                 .requestMatchers(HttpMethod.POST,
                     "/api/auth/register",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/payments/webhook/**"
                 ).permitAll()
 
-                // Các API đọc dữ liệu công khai
+                // Các API đọc dữ liệu công khai & ảnh upload
                 .requestMatchers(HttpMethod.GET,
                     "/api/health",
                     "/api/games/**",
                     "/api/categories/**",
-                    "/api/products/**"
+                    "/api/products/**",
+                    "/api/coupons/active",
+                    "/uploads/**"
                 ).permitAll()
 
                 // CORS preflight

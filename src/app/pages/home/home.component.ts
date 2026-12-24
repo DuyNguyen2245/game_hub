@@ -1,6 +1,7 @@
 import { Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { GameApiService } from '../../core/services/game-api.service';
 import { CategoryApiService } from '../../core/services/category-api.service';
 import { ProductApiService } from '../../core/services/product-api.service';
@@ -1047,13 +1048,37 @@ export class HomeComponent implements OnInit {
     private catService: CategoryApiService,
     private productService: ProductApiService,
     private cartService: CartService,
-    private toast: ToastService
+    private toast: ToastService,
+    private route: ActivatedRoute
   ) {}
 
   ngOnInit(): void {
     this.loadGames();
     this.loadCategories();
-    this.loadProducts();
+    this.route.queryParams.subscribe(params => {
+      const gameIdParam = params['gameId'];
+      const qParam = params['q'];
+
+      if (gameIdParam !== undefined) {
+        const parsedId = Number(gameIdParam);
+        this.selectedGameId = Number.isNaN(parsedId) ? undefined : parsedId;
+      }
+      if (qParam !== undefined) {
+        this.productKeyword = qParam;
+      }
+
+      this.currentPage = 0;
+      this.loadProducts();
+
+      if (gameIdParam !== undefined || qParam !== undefined) {
+        setTimeout(() => {
+          const el = document.getElementById('products-section');
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth' });
+          }
+        }, 120);
+      }
+    });
   }
 
   loadGames(): void {

@@ -44,6 +44,7 @@ public class OrderService {
     private final CouponService couponService;
     private final CouponRepository couponRepository;
     private final UserRepository userRepository;
+    private final EmailDeliveryService emailDeliveryService;
 
     public OrderService(OrderRepository orderRepository,
                         OrderItemRepository orderItemRepository,
@@ -51,7 +52,8 @@ public class OrderService {
                         InventoryService inventoryService,
                         CouponService couponService,
                         CouponRepository couponRepository,
-                        UserRepository userRepository) {
+                        UserRepository userRepository,
+                        EmailDeliveryService emailDeliveryService) {
         this.orderRepository = orderRepository;
         this.orderItemRepository = orderItemRepository;
         this.cartService = cartService;
@@ -59,6 +61,7 @@ public class OrderService {
         this.couponService = couponService;
         this.couponRepository = couponRepository;
         this.userRepository = userRepository;
+        this.emailDeliveryService = emailDeliveryService;
     }
 
     @Transactional
@@ -77,7 +80,9 @@ public class OrderService {
         // Kiểm tra từng sản phẩm
         for (CartItem ci : cart.getItems()) {
             Product p = ci.getProduct();
-            if (!"ACTIVE".equals(p.getProductStatus())) {
+            boolean gameActive = p.getGame() != null && "ACTIVE".equals(p.getGame().getGameStatus());
+            boolean categoryActive = p.getCategory() != null && "ACTIVE".equals(p.getCategory().getCategoryStatus());
+            if (!"ACTIVE".equals(p.getProductStatus()) || !gameActive || !categoryActive) {
                 throw new IllegalArgumentException("Sản phẩm '" + p.getProductName() + "' hiện không còn bán.");
             }
 
@@ -223,7 +228,54 @@ public class OrderService {
         }
 
         Order saved = orderRepository.save(order);
-        return mapToResponse(saved);
+        OrderResponse response = mapToResponse(saved);
+
+        if ("COMPLETED".equalsIgnoreCase(newStatus) && saved.getUser() != null) {
+            emailDeliveryService.sendOrderSecrets(
+                    saved.getUser().getEmail(),
+                    saved.getUser().getFullName(),
+                    response,
+                    false
+            );
+        }
+
+        return response;
+    }
+
+    @Transactional(readOnly = true)
+    public String sendOrderDeliveryEmail(Long orderId) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng."));
+
+        if (!"COMPLETED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new IllegalArgumentException("Chỉ có thể gửi email bàn giao cho đơn hàng đã COMPLETED.");
+        }
+
+        User customer = order.getUser();
+        if (customer == null || customer.getEmail() == null || customer.getEmail().isBlank()) {
+            throw new IllegalArgumentException("Không tìm thấy email của khách hàng.");
+        }
+
+        OrderResponse response = mapToResponse(order);
+        emailDeliveryService.sendOrderSecrets(customer.getEmail(), customer.getFullName(), response, true);
+        return customer.getEmail();
+    }
+
+    @Transactional(readOnly = true)
+    public String sendMyOrderDeliveryEmail(String email, Long orderId) {
+        User user = userRepository.findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng."));
+
+        Order order = orderRepository.findByOrderIdAndUser_UserId(orderId, user.getUserId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng."));
+
+        if (!"COMPLETED".equalsIgnoreCase(order.getOrderStatus())) {
+            throw new IllegalArgumentException("Chỉ có thể gửi email bàn giao cho đơn hàng đã hoàn tất.");
+        }
+
+        OrderResponse response = mapToResponse(order);
+        emailDeliveryService.sendOrderSecrets(user.getEmail(), user.getFullName(), response, true);
+        return user.getEmail();
     }
 
     private OrderResponse mapToResponse(Order order) {

@@ -1,6 +1,7 @@
 package com.gamehub.coupon.service;
 
 import com.gamehub.common.exception.ResourceNotFoundException;
+import com.gamehub.coupon.dto.CouponResponse;
 import com.gamehub.coupon.dto.CouponValidateRequest;
 import com.gamehub.coupon.dto.CouponValidateResponse;
 import com.gamehub.coupon.entity.Coupon;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class CouponService {
@@ -96,6 +98,20 @@ public class CouponService {
                 discountAmount,
                 finalTotal
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<CouponResponse> getActiveCoupons() {
+        LocalDateTime now = LocalDateTime.now();
+        return couponRepository.findByCouponStatusOrderByCreatedAtDesc("ACTIVE").stream()
+                .filter(c -> c.getStartsAt() == null || !now.isBefore(c.getStartsAt()))
+                .filter(c -> c.getExpiresAt() == null || !now.isAfter(c.getExpiresAt()))
+                .map(c -> {
+                    long used = couponRedemptionRepository.countByCoupon_CouponId(c.getCouponId());
+                    return CouponResponse.from(c, used);
+                })
+                .filter(r -> r.usageLimit() == null || r.usedCount() < r.usageLimit())
+                .toList();
     }
 
     @Transactional

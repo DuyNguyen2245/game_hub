@@ -1,14 +1,14 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { CartService } from '../../core/services/cart.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
 
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink, RouterLinkActive],
   template: `
     <header class="wg-header">
       <div class="wg-container header-container">
@@ -20,7 +20,7 @@ import { AuthApiService } from '../../core/services/auth-api.service';
         </button>
 
         <!-- Brand Logo -->
-        <a href="#" class="brand-logo" (click)="scrollToTop($event)">
+        <a routerLink="/" class="brand-logo" (click)="scrollToTopOnly()">
           <span class="logo-icon">⭐</span>
           <span class="wibu">WIBU</span><span class="gem">GEM</span>
           <span class="badge-hub">GameHub</span>
@@ -40,8 +40,8 @@ import { AuthApiService } from '../../core/services/auth-api.service';
 
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
-          <a href="#" class="nav-item active" (click)="scrollToTop($event)">Trang chủ</a>
-          <a href="#games-section" class="nav-item">Danh mục game</a>
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
+          <a routerLink="/games" routerLinkActive="active" class="nav-item" (click)="scrollToTopOnly()">Danh mục game</a>
           <a href="javascript:void(0)" class="nav-item" (click)="openOrders.emit()">
             <span class="nav-icon-badge">📦</span> Đơn hàng
           </a>
@@ -161,10 +161,10 @@ import { AuthApiService } from '../../core/services/auth-api.service';
 
         <!-- Drawer Navigation -->
         <div class="drawer-links">
-          <a href="#" class="drawer-link" (click)="closeMobileMenu()">
+          <a routerLink="/" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
             <span>🏠</span> Trang chủ
           </a>
-          <a href="#games-section" class="drawer-link" (click)="closeMobileMenu()">
+          <a routerLink="/games" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
             <span>🎮</span> Danh mục game
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openCart.emit(); closeMobileMenu()">
@@ -677,6 +677,10 @@ export class HeaderComponent {
 
   scrollToTop(event: Event): void {
     event.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  scrollToTopOnly(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

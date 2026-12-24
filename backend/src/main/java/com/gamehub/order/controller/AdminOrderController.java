@@ -40,4 +40,11 @@ public class AdminOrderController {
         return ApiResponse.success("Cập nhật trạng thái đơn hàng thành công.",
                 orderService.updateOrderStatus(orderId, status.trim().toUpperCase()));
     }
+
+    @PostMapping("/{orderId}/send-email")
+    public ApiResponse<Map<String, String>> sendOrderEmail(@PathVariable Long orderId) {
+        String recipientEmail = orderService.sendOrderDeliveryEmail(orderId);
+        return ApiResponse.success("Đã gửi key / tài khoản qua email tới " + recipientEmail,
+                Map.of("email", recipientEmail));
+    }
 }

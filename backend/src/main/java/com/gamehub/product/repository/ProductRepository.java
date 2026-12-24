@@ -15,6 +15,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             JOIN FETCH p.game g
             JOIN FETCH p.category c
             WHERE p.productStatus = 'ACTIVE'
+              AND g.gameStatus = 'ACTIVE'
+              AND c.categoryStatus = 'ACTIVE'
               AND (:gameId IS NULL OR g.gameId = :gameId)
               AND (:categoryId IS NULL OR c.categoryId = :categoryId)
               AND (:keyword IS NULL OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%')))
@@ -22,6 +24,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             countQuery = """
             SELECT COUNT(p) FROM Product p
             WHERE p.productStatus = 'ACTIVE'
+              AND p.game.gameStatus = 'ACTIVE'
+              AND p.category.categoryStatus = 'ACTIVE'
               AND (:gameId IS NULL OR p.game.gameId = :gameId)
               AND (:categoryId IS NULL OR p.category.categoryId = :categoryId)
               AND (:keyword IS NULL OR LOWER(p.productName) LIKE LOWER(CONCAT('%', :keyword, '%')))
@@ -34,17 +38,23 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     @Query("""
             SELECT p FROM Product p
-            JOIN FETCH p.game
-            JOIN FETCH p.category
-            WHERE p.productId = :id AND p.productStatus = 'ACTIVE'
+            JOIN FETCH p.game g
+            JOIN FETCH p.category c
+            WHERE p.productId = :id
+              AND p.productStatus = 'ACTIVE'
+              AND g.gameStatus = 'ACTIVE'
+              AND c.categoryStatus = 'ACTIVE'
             """)
     Optional<Product> findActiveProductById(@Param("id") Long id);
 
     @Query("""
             SELECT p FROM Product p
-            JOIN FETCH p.game
-            JOIN FETCH p.category
-            WHERE p.slug = :slug AND p.productStatus = 'ACTIVE'
+            JOIN FETCH p.game g
+            JOIN FETCH p.category c
+            WHERE p.slug = :slug
+              AND p.productStatus = 'ACTIVE'
+              AND g.gameStatus = 'ACTIVE'
+              AND c.categoryStatus = 'ACTIVE'
             """)
     Optional<Product> findActiveProductBySlug(@Param("slug") String slug);
 

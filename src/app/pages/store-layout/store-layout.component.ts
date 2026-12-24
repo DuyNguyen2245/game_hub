@@ -1,6 +1,7 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { HeaderComponent } from '../../components/header/header.component';
 import { FooterComponent } from '../../components/footer/footer.component';
 import { HomeComponent } from '../home/home.component';
@@ -18,9 +19,9 @@ import { ProductResponse } from '../../core/models/product.model';
   standalone: true,
   imports: [
     CommonModule,
+    RouterOutlet,
     HeaderComponent,
     FooterComponent,
-    HomeComponent,
     AnnouncementModalComponent,
     AuthModalComponent,
     CartModalComponent,
@@ -37,12 +38,8 @@ import { ProductResponse } from '../../core/models/product.model';
       (openOrders)="showOrdersModal = true">
     </app-header>
 
-    <!-- Main Home Page -->
-    <app-home 
-      #homeComp
-      (openDetail)="onOpenDetail($event)"
-      (openAnnouncement)="showAnnouncementModal = true">
-    </app-home>
+    <!-- Main Store Content -->
+    <router-outlet (activate)="onOutletActivate($event)" (deactivate)="onOutletDeactivate()"></router-outlet>
 
     <!-- Footer -->
     <app-footer
@@ -82,8 +79,9 @@ import { ProductResponse } from '../../core/models/product.model';
     </app-order-history-modal>
   `
 })
-export class StoreLayoutComponent implements OnInit {
-  @ViewChild('homeComp') homeComponent!: HomeComponent;
+export class StoreLayoutComponent implements OnInit, OnDestroy {
+  private activeHome?: HomeComponent;
+  private outletSubs: Subscription[] = [];
 
   showAnnouncementModal = false;
   showAuthModal = false;
@@ -110,16 +108,47 @@ export class StoreLayoutComponent implements OnInit {
     }
   }
 
+  ngOnDestroy(): void {
+    this.clearOutletSubs();
+  }
+
+  onOutletActivate(component: unknown): void {
+    this.clearOutletSubs();
+    if (component instanceof HomeComponent) {
+      this.activeHome = component;
+      this.outletSubs.push(
+        component.openDetail.subscribe(p => this.onOpenDetail(p)),
+        component.openAnnouncement.subscribe(() => {
+          this.showAnnouncementModal = true;
+        })
+      );
+    } else {
+      this.activeHome = undefined;
+    }
+  }
+
+  onOutletDeactivate(): void {
+    this.clearOutletSubs();
+    this.activeHome = undefined;
+  }
+
+  private clearOutletSubs(): void {
+    this.outletSubs.forEach(s => s.unsubscribe());
+    this.outletSubs = [];
+  }
+
   onHeaderSearch(kw: string): void {
-    if (this.homeComponent) {
-      this.homeComponent.productKeyword = kw;
-      this.homeComponent.currentPage = 0;
-      this.homeComponent.loadProducts();
+    if (this.activeHome) {
+      this.activeHome.productKeyword = kw;
+      this.activeHome.currentPage = 0;
+      this.activeHome.loadProducts();
 
       const el = document.getElementById('products-section');
       if (el) {
         el.scrollIntoView({ behavior: 'smooth' });
       }
+    } else {
+      this.router.navigate(['/'], { queryParams: kw ? { q: kw } : {} });
     }
   }
 

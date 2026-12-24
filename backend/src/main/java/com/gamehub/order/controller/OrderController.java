@@ -9,6 +9,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/orders")
 public class OrderController {
@@ -50,5 +52,14 @@ public class OrderController {
             @PathVariable Long orderId) {
         return ApiResponse.success("Hủy đơn hàng thành công.",
                 orderService.cancelOrder(authentication.getName(), orderId));
+    }
+
+    @PostMapping("/{orderId}/resend-email")
+    public ApiResponse<Map<String, String>> resendOrderEmail(
+            Authentication authentication,
+            @PathVariable Long orderId) {
+        String recipientEmail = orderService.sendMyOrderDeliveryEmail(authentication.getName(), orderId);
+        return ApiResponse.success("Đã gửi lại key / tài khoản tới email " + recipientEmail,
+                Map.of("email", recipientEmail));
     }
 }

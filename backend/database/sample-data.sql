@@ -333,3 +333,217 @@ FROM support_tickets t JOIN users s ON s.email = 'staff@gamehub.com'
 WHERE t.ticket_code = 'TK-2026-0001'
   AND (SELECT COUNT(*) FROM ticket_messages tm WHERE tm.ticket_id = t.ticket_id) = 1;
 
+USE gamehub;
+
+-- 1. Xóa toàn bộ role hiện tại của Nguyễn Văn A theo email
+DELETE FROM user_roles
+WHERE user_id = (SELECT user_id FROM users WHERE email = 'nguyenvana@example.com');
+
+-- 2. Gán lại duy nhất quyền CUSTOMER
+INSERT INTO user_roles (user_id, role_id)
+SELECT u.user_id, r.role_id
+FROM users u
+JOIN roles r ON r.role_code = 'CUSTOMER'
+WHERE u.email = 'nguyenvana@example.com';
+
+-- 3. Kiểm tra lại kết quả (phải ra đúng 1 dòng CUSTOMER)
+SELECT u.user_id, u.full_name, u.email, r.role_code
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.user_id
+JOIN roles r ON r.role_id = ur.role_id
+WHERE u.email = 'nguyenvana@example.com';
+USE gamehub;
+
+-- ============================================================
+-- 7. PRODUCT INVENTORY (45 mẫu: 12 ACCOUNT + 15 GAME_KEY + 18 ITEM_CODE)
+-- secret_payload_encrypted được encode Base64 1 dòng (loại bỏ \n do TO_BASE64 tự xuống dòng ở ký tự 76)
+-- ON DUPLICATE KEY UPDATE chỉ cập nhật payload & ghi chú, giữ nguyên trạng thái SOLD/RESERVED của đơn GH-2026-0001
+-- ============================================================
+INSERT INTO product_inventory (product_id, inventory_code, secret_payload_encrypted, display_note, inventory_status)
+SELECT
+  p.product_id,
+  v.inventory_code,
+  REPLACE(REPLACE(TO_BASE64(v.raw_payload), '\n', ''), '\r', ''),
+  v.display_note,
+  'AVAILABLE'
+FROM (
+  -- ----------------------------------------------------------
+  -- A. ACCOUNT (6 sản phẩm x 2 tài khoản = 12 bản ghi)
+  -- ----------------------------------------------------------
+  SELECT 'GEN-ACC-001' AS sku, 'INV-GEN-ACC-001-01' AS inventory_code,
+         'TK: gen_raiden58_01 | MK: GenDemo@2026! | Mail: gen.r01@example.com | MK Mail: Mail@2026! | Server: Asia' AS raw_payload,
+         'AR58 - C2 Raiden + Furina, chưa gắn SĐT (Lô #1)' AS display_note
+  UNION ALL SELECT 'GEN-ACC-001', 'INV-GEN-ACC-001-02',
+         'TK: gen_raiden58_02 | MK: GenDemo@2026# | Mail: gen.r02@example.com | MK Mail: Mail@2026# | Server: Asia',
+         'AR58 - C2 Raiden + Furina, sẵn 3400 Nguyên Thạch (Lô #2)'
+
+  UNION ALL SELECT 'HSR-ACC-001', 'INV-HSR-ACC-001-01',
+         'TK: hsr_meta65_01 | MK: HsrDemo@2026! | Mail: hsr.m01@example.com | MK Mail: Mail@2026! | Server: Asia',
+         'TB65 - Full meta, clear MoC 12 (Lô #1)'
+  UNION ALL SELECT 'HSR-ACC-001', 'INV-HSR-ACC-001-02',
+         'TK: hsr_meta65_02 | MK: HsrDemo@2026# | Mail: hsr.m02@example.com | MK Mail: Mail@2026# | Server: Asia',
+         'TB65 - Full meta, sẵn 4800 Ngọc Ánh Sao (Lô #2)'
+
+  UNION ALL SELECT 'WW-ACC-001', 'INV-WW-ACC-001-01',
+         'TK: wuwa_ul50_01 | MK: WuwaDemo@26! | Mail: wuwa.01@example.com | MK Mail: Mail@2026! | Server: SEA',
+         'UL50 - Jiyan + Yinlin, Echo chuẩn (Lô #1)'
+  UNION ALL SELECT 'WW-ACC-001', 'INV-WW-ACC-001-02',
+         'TK: wuwa_ul50_02 | MK: WuwaDemo@26# | Mail: wuwa.02@example.com | MK Mail: Mail@2026# | Server: SEA',
+         'UL50 - Jiyan + Yinlin, sẵn 2100 Astrite (Lô #2)'
+
+  UNION ALL SELECT 'VAL-ACC-001', 'INV-VAL-ACC-001-01',
+         'RiotID: val_asc2_demo01 | MK: ValDemo@2026! | Mail: val.a01@example.com | MK Mail: Mail@2026! | Region: VN/AP',
+         'Ascendant 2 - 18 skin VIP, đổi được mail gốc (Lô #1)'
+  UNION ALL SELECT 'VAL-ACC-001', 'INV-VAL-ACC-001-02',
+         'RiotID: val_asc2_demo02 | MK: ValDemo@2026# | Mail: val.a02@example.com | MK Mail: Mail@2026# | Region: VN/AP',
+         'Ascendant 2 - Prime Vandal, Reaver, Oni Phantom (Lô #2)'
+
+  UNION ALL SELECT 'LOL-ACC-001', 'INV-LOL-ACC-001-01',
+         'RiotID: lol_lv240_demo01 | MK: LolDemo@2026! | Mail: lol.01@example.com | MK Mail: Mail@2026! | Server: VN',
+         'Level 240 - Full tướng, 165 skin (Lô #1)'
+  UNION ALL SELECT 'LOL-ACC-001', 'INV-LOL-ACC-001-02',
+         'RiotID: lol_lv240_demo02 | MK: LolDemo@2026# | Mail: lol.02@example.com | MK Mail: Mail@2026# | Server: VN',
+         'Level 240 - Rank Diamond IV, nhiều skin Huyền Thoại (Lô #2)'
+
+  UNION ALL SELECT 'AK-ACC-001', 'INV-AK-ACC-001-01',
+         'YostarMail: ak.start01@example.com | MK Mail: AkDemo@2026! | Server: EN (Global) | Orundum: 18000',
+         'Starter sạch - 4 Operator 6 sao (Lô #1)'
+  UNION ALL SELECT 'AK-ACC-001', 'INV-AK-ACC-001-02',
+         'YostarMail: ak.start02@example.com | MK Mail: AkDemo@2026# | Server: EN (Global) | Orundum: 18000',
+         'Starter sạch - Chưa qua map chính (Lô #2)'
+
+  -- ----------------------------------------------------------
+  -- B. GAME_KEY (5 sản phẩm x 3 key = 15 bản ghi)
+  -- Lưu ý: INV-ER-KEY-001-01 đang gắn SOLD với đơn GH-2026-0001
+  -- ----------------------------------------------------------
+  UNION ALL SELECT 'ER-KEY-001', 'INV-ER-KEY-001-01',
+         'Key: ER26-DEMO-7K9M-4QP2 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Elden Ring Standard (Lô #1 - Demo đơn GH-2026-0001)'
+  UNION ALL SELECT 'ER-KEY-001', 'INV-ER-KEY-001-02',
+         'Key: ER26-DEMO-3W8N-6TZ5 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Elden Ring Standard (Lô #2)'
+  UNION ALL SELECT 'ER-KEY-001', 'INV-ER-KEY-001-03',
+         'Key: ER26-DEMO-9V2C-1HJ4 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Elden Ring Standard (Lô #3)'
+
+  UNION ALL SELECT 'CP-KEY-001', 'INV-CP-KEY-001-01',
+         'Key: CP77-DEMO-8N3L-5VW1 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Cyberpunk 2077 Standard (Lô #1)'
+  UNION ALL SELECT 'CP-KEY-001', 'INV-CP-KEY-001-02',
+         'Key: CP77-DEMO-4R7Y-2XB9 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Cyberpunk 2077 Standard (Lô #2)'
+  UNION ALL SELECT 'CP-KEY-001', 'INV-CP-KEY-001-03',
+         'Key: CP77-DEMO-6F5M-9KD3 | DRM: Steam | Region: Global | Redeem: Steam -> Activate a Product',
+         'Key Steam Cyberpunk 2077 Standard (Lô #3)'
+
+  UNION ALL SELECT 'MC-KEY-001', 'INV-MC-KEY-001-01',
+         'Key: MCJB-DEMO1-7K2P-9Q4R-3W8N | DRM: Microsoft | Redeem: redeem.microsoft.com',
+         'Key Minecraft Java & Bedrock PC (Lô #1)'
+  UNION ALL SELECT 'MC-KEY-001', 'INV-MC-KEY-001-02',
+         'Key: MCJB-DEMO2-5T6Y-1H3J-8L2Z | DRM: Microsoft | Redeem: redeem.microsoft.com',
+         'Key Minecraft Java & Bedrock PC (Lô #2)'
+  UNION ALL SELECT 'MC-KEY-001', 'INV-MC-KEY-001-03',
+         'Key: MCJB-DEMO3-4C9V-2B7N-6M5X | DRM: Microsoft | Redeem: redeem.microsoft.com',
+         'Key Minecraft Java & Bedrock PC (Lô #3)'
+
+  UNION ALL SELECT 'ER-KEY-002', 'INV-ER-KEY-002-01',
+         'Key: SOTE-DEMO-2Q4W-6E8R | DRM: Steam (DLC) | Can game goc Elden Ring',
+         'Key DLC Shadow of the Erdtree (Lô #1)'
+  UNION ALL SELECT 'ER-KEY-002', 'INV-ER-KEY-002-02',
+         'Key: SOTE-DEMO-5T7Y-9U1I | DRM: Steam (DLC) | Can game goc Elden Ring',
+         'Key DLC Shadow of the Erdtree (Lô #2)'
+  UNION ALL SELECT 'ER-KEY-002', 'INV-ER-KEY-002-03',
+         'Key: SOTE-DEMO-3O5P-7A9S | DRM: Steam (DLC) | Can game goc Elden Ring',
+         'Key DLC Shadow of the Erdtree (Lô #3)'
+
+  UNION ALL SELECT 'CP-KEY-002', 'INV-CP-KEY-002-01',
+         'Key: PHLB-DEMO-1D3F-5G7H | DRM: Steam (DLC) | Can game goc Cyberpunk 2077',
+         'Key DLC Phantom Liberty (Lô #1)'
+  UNION ALL SELECT 'CP-KEY-002', 'INV-CP-KEY-002-02',
+         'Key: PHLB-DEMO-9J1K-3L5Z | DRM: Steam (DLC) | Can game goc Cyberpunk 2077',
+         'Key DLC Phantom Liberty (Lô #2)'
+  UNION ALL SELECT 'CP-KEY-002', 'INV-CP-KEY-002-03',
+         'Key: PHLB-DEMO-7X9C-1V3B | DRM: Steam (DLC) | Can game goc Cyberpunk 2077',
+         'Key DLC Phantom Liberty (Lô #3)'
+
+  -- ----------------------------------------------------------
+  -- C. ITEM_CODE (6 sản phẩm x 3 mã = 18 bản ghi)
+  -- ----------------------------------------------------------
+  UNION ALL SELECT 'HSR-CODE-001', 'INV-HSR-CODE-001-01',
+         'Code: HSR-PASS-DEMO-0001 | Region: Global | Doi tai: hsr.hoyoverse.com/gift',
+         'Mã Thẻ Tiếp Tế Tàu Hòa 30 ngày (Lô #1)'
+  UNION ALL SELECT 'HSR-CODE-001', 'INV-HSR-CODE-001-02',
+         'Code: HSR-PASS-DEMO-0002 | Region: Global | Doi tai: hsr.hoyoverse.com/gift',
+         'Mã Thẻ Tiếp Tế Tàu Hòa 30 ngày (Lô #2)'
+  UNION ALL SELECT 'HSR-CODE-001', 'INV-HSR-CODE-001-03',
+         'Code: HSR-PASS-DEMO-0003 | Region: Global | Doi tai: hsr.hoyoverse.com/gift',
+         'Mã Thẻ Tiếp Tế Tàu Hòa 30 ngày (Lô #3)'
+
+  UNION ALL SELECT 'GEN-CODE-001', 'INV-GEN-CODE-001-01',
+         'Code: GEN-WELK-DEMO-0001 | Region: Global | Doi tai: genshin.hoyoverse.com/gift',
+         'Mã Không Nguyệt Chúc Phúc 30 ngày (Lô #1)'
+  UNION ALL SELECT 'GEN-CODE-001', 'INV-GEN-CODE-001-02',
+         'Code: GEN-WELK-DEMO-0002 | Region: Global | Doi tai: genshin.hoyoverse.com/gift',
+         'Mã Không Nguyệt Chúc Phúc 30 ngày (Lô #2)'
+  UNION ALL SELECT 'GEN-CODE-001', 'INV-GEN-CODE-001-03',
+         'Code: GEN-WELK-DEMO-0003 | Region: Global | Doi tai: genshin.hoyoverse.com/gift',
+         'Mã Không Nguyệt Chúc Phúc 30 ngày (Lô #3)'
+
+  UNION ALL SELECT 'ZZZ-CODE-001', 'INV-ZZZ-CODE-001-01',
+         'Code: ZZZ-KNOT-DEMO-0001 | Region: Global | Doi tai: zenless.hoyoverse.com/redemption',
+         'Mã Hội Viên Inter-Knot 30 ngày (Lô #1)'
+  UNION ALL SELECT 'ZZZ-CODE-001', 'INV-ZZZ-CODE-001-02',
+         'Code: ZZZ-KNOT-DEMO-0002 | Region: Global | Doi tai: zenless.hoyoverse.com/redemption',
+         'Mã Hội Viên Inter-Knot 30 ngày (Lô #2)'
+  UNION ALL SELECT 'ZZZ-CODE-001', 'INV-ZZZ-CODE-001-03',
+         'Code: ZZZ-KNOT-DEMO-0003 | Region: Global | Doi tai: zenless.hoyoverse.com/redemption',
+         'Mã Hội Viên Inter-Knot 30 ngày (Lô #3)'
+
+  UNION ALL SELECT 'VAL-CODE-001', 'INV-VAL-CODE-001-01',
+         'RiotPin: RPIN-VN-DEMO-1001 | 1000 VP | Nap tai: Cua hang VP -> The tra truoc (VN)',
+         'Riot Pin 1000 VP server VN (Lô #1)'
+  UNION ALL SELECT 'VAL-CODE-001', 'INV-VAL-CODE-001-02',
+         'RiotPin: RPIN-VN-DEMO-1002 | 1000 VP | Nap tai: Cua hang VP -> The tra truoc (VN)',
+         'Riot Pin 1000 VP server VN (Lô #2)'
+  UNION ALL SELECT 'VAL-CODE-001', 'INV-VAL-CODE-001-03',
+         'RiotPin: RPIN-VN-DEMO-1003 | 1000 VP | Nap tai: Cua hang VP -> The tra truoc (VN)',
+         'Riot Pin 1000 VP server VN (Lô #3)'
+
+  UNION ALL SELECT 'FGO-CODE-001', 'INV-FGO-CODE-001-01',
+         'GiftCardJP: FGOJ-DEMO-86SQ-0001 | Server: JP | Doi tai: Google Play/App Store JP',
+         'Mã thẻ quà tặng JP đổi 86 Saint Quartz (Lô #1)'
+  UNION ALL SELECT 'FGO-CODE-001', 'INV-FGO-CODE-001-02',
+         'GiftCardJP: FGOJ-DEMO-86SQ-0002 | Server: JP | Doi tai: Google Play/App Store JP',
+         'Mã thẻ quà tặng JP đổi 86 Saint Quartz (Lô #2)'
+  UNION ALL SELECT 'FGO-CODE-001', 'INV-FGO-CODE-001-03',
+         'GiftCardJP: FGOJ-DEMO-86SQ-0003 | Server: JP | Doi tai: Google Play/App Store JP',
+         'Mã thẻ quà tặng JP đổi 86 Saint Quartz (Lô #3)'
+
+  UNION ALL SELECT 'AL-CODE-001', 'INV-AL-CODE-001-01',
+         'Code: AZLN-TRAD-DEMO-0001 | Server: EN | Doi tai: Gift Code / Store trong game',
+         'Mã Thẻ Tháng Trade License Azur Lane (Lô #1)'
+  UNION ALL SELECT 'AL-CODE-001', 'INV-AL-CODE-001-02',
+         'Code: AZLN-TRAD-DEMO-0002 | Server: EN | Doi tai: Gift Code / Store trong game',
+         'Mã Thẻ Tháng Trade License Azur Lane (Lô #2)'
+  UNION ALL SELECT 'AL-CODE-001', 'INV-AL-CODE-001-03',
+         'Code: AZLN-TRAD-DEMO-0003 | Server: EN | Doi tai: Gift Code / Store trong game',
+         'Mã Thẻ Tháng Trade License Azur Lane (Lô #3)'
+) v
+JOIN products p ON p.sku = v.sku
+ON DUPLICATE KEY UPDATE
+  secret_payload_encrypted = VALUES(secret_payload_encrypted),
+  display_note = VALUES(display_note);
+
+-- ============================================================
+-- Kiểm tra lại dữ liệu kho & bản giải mã Base64
+-- ============================================================
+SELECT
+  pi.inventory_code,
+  p.sku,
+  p.product_type,
+  pi.inventory_status,
+  CONVERT(FROM_BASE64(pi.secret_payload_encrypted) USING utf8mb4) AS decoded_payload,
+  pi.display_note
+FROM product_inventory pi
+JOIN products p ON p.product_id = pi.product_id
+ORDER BY p.product_type, p.sku, pi.inventory_code;
