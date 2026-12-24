@@ -10,6 +10,7 @@ export interface RegisterResponse {
   fullName: string;
   email: string;
   phone?: string;
+  avatarUrl?: string;
   roles: string[];
   status: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
 }
@@ -27,6 +28,29 @@ export interface LoginResponse {
   status: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
   accessToken: string;
   tokenType: string;
+}
+
+export interface UserProfileResponse {
+  userId: number;
+  fullName: string;
+  email: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  userStatus: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
+  roles: string[];
+  createdAt?: string;
+}
+
+export interface UpdateProfileRequest {
+  fullName: string;
+  phone?: string;
+  avatarUrl?: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export interface AdminUserResponse {

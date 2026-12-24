@@ -16,6 +16,7 @@ import { OrderResponse } from '../../core/models/order.model';
 import { AdminUserResponse } from '../../core/models/auth.model';
 
 type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | 'USERS' | 'STOCK' | 'SETTINGS';
+type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
 
 @Component({
   selector: 'app-admin',
@@ -374,18 +375,107 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                 <thead>
                   <tr>
                     <th>Ảnh</th>
-                    <th>SKU</th>
-                    <th>Tên sản phẩm</th>
-                    <th>Game</th>
-                    <th>Danh mục</th>
-                    <th>Giá bán</th>
-                    <th>Tồn kho</th>
-                    <th>Trạng thái</th>
+                    <th [attr.aria-sort]="getProductAriaSort('sku')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'sku'" (click)="toggleProductSort('sku')">
+                        <span>SKU</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('sku') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('name')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'name'" (click)="toggleProductSort('name')">
+                        <span>Tên sản phẩm</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('name') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('game')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'game'" (click)="toggleProductSort('game')">
+                        <span>Game</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('game') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('category')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'category'" (click)="toggleProductSort('category')">
+                        <span>Danh mục</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('category') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('price')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'price'" (click)="toggleProductSort('price')">
+                        <span>Giá bán</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('price') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('stock')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'stock'" (click)="toggleProductSort('stock')">
+                        <span>Tồn kho</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('stock') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getProductAriaSort('status')">
+                      <button type="button" class="th-sort-btn" [class.active]="productSortCol === 'status'" (click)="toggleProductSort('status')">
+                        <span>Trạng thái</span>
+                        <span class="sort-arrow">{{ getProductSortIcon('status') }}</span>
+                      </button>
+                    </th>
                     <th>Thao tác</th>
+                  </tr>
+                  <tr class="filter-row">
+                    <td></td>
+                    <td>
+                      <input type="text" [(ngModel)]="prodColFilter.sku" (ngModelChange)="productPage = 1" placeholder="Lọc SKU..." class="col-filter-input" aria-label="Lọc theo SKU" />
+                    </td>
+                    <td>
+                      <input type="text" [(ngModel)]="prodColFilter.name" (ngModelChange)="productPage = 1" placeholder="Lọc tên / server..." class="col-filter-input" aria-label="Lọc theo tên sản phẩm" />
+                    </td>
+                    <td>
+                      <select [(ngModel)]="filterGameId" (ngModelChange)="productPage = 1" class="col-filter-select" aria-label="Lọc theo Game">
+                        <option [ngValue]="undefined">Tất cả</option>
+                        <option *ngFor="let g of games" [ngValue]="g.id">{{ g.name }}</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="prodColFilter.categoryId" (ngModelChange)="productPage = 1" class="col-filter-select" aria-label="Lọc theo danh mục">
+                        <option [ngValue]="undefined">Tất cả</option>
+                        <option *ngFor="let c of categories" [ngValue]="c.id">{{ c.name }}</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="prodColFilter.priceRange" (ngModelChange)="productPage = 1" class="col-filter-select" aria-label="Lọc theo khoảng giá">
+                        <option value="ALL">Tất cả giá</option>
+                        <option value="UNDER_200K">&lt; 200.000đ</option>
+                        <option value="200K_1M">200k – 1 triệu</option>
+                        <option value="OVER_1M">&gt; 1 triệu</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="prodColFilter.stock" (ngModelChange)="productPage = 1" class="col-filter-select" aria-label="Lọc theo tồn kho">
+                        <option value="ALL">Tất cả</option>
+                        <option value="IN_STOCK">Còn hàng (&gt; 0)</option>
+                        <option value="LOW_STOCK">Sắp hết (≤ 5)</option>
+                        <option value="OUT_OF_STOCK">Hết hàng (0)</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="prodColFilter.status" (ngModelChange)="productPage = 1" class="col-filter-select" aria-label="Lọc theo trạng thái">
+                        <option value="ALL">Tất cả</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="DRAFT">DRAFT</option>
+                        <option value="HIDDEN">HIDDEN</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        *ngIf="hasProductColFilters()"
+                        type="button"
+                        class="action-btn delete"
+                        (click)="resetProductColFilters()">
+                        ✕ Xóa lọc
+                      </button>
+                    </td>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let p of getFilteredProducts()">
+                  <tr *ngFor="let p of getPaginatedProducts()">
                     <td>
                       <img [src]="p.game.coverUrl || defaultCover" class="cell-thumb" />
                     </td>
@@ -418,8 +508,41 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                       </div>
                     </td>
                   </tr>
+                  <tr *ngIf="getFilteredProducts().length === 0">
+                    <td colspan="9" class="empty-hint">Không tìm thấy sản phẩm phù hợp với điều kiện lọc.</td>
+                  </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredProducts().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getProductPageStart() }}–{{ getProductPageEnd() }}</strong> / {{ getFilteredProducts().length }} sản phẩm ({{ productPageSize }} sản phẩm/trang)
+                </span>
+                <div class="pg-controls">
+                  <button
+                    type="button"
+                    class="pg-btn"
+                    [disabled]="getSafeProductPage() <= 1"
+                    (click)="setProductPage(getSafeProductPage() - 1)">
+                    ← Trước
+                  </button>
+                  <button
+                    type="button"
+                    *ngFor="let pg of getProductPageNumbers()"
+                    class="pg-btn"
+                    [class.active]="pg === getSafeProductPage()"
+                    (click)="setProductPage(pg)">
+                    {{ pg }}
+                  </button>
+                  <button
+                    type="button"
+                    class="pg-btn"
+                    [disabled]="getSafeProductPage() >= getProductTotalPages()"
+                    (click)="setProductPage(getSafeProductPage() + 1)">
+                    Sau →
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -482,16 +605,53 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                 <thead>
                   <tr>
                     <th>Bìa</th>
-                    <th>ID</th>
-                    <th>Tên Game</th>
-                    <th>Nhà phát hành</th>
-                    <th>Slug URL</th>
-                    <th>Trạng thái</th>
+                    <th [attr.aria-sort]="getTableAriaSort('games', 'id')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.games.col === 'id'" (click)="toggleTableSort('games', 'id')">
+                        <span>ID</span><span class="sort-arrow">{{ getTableSortIcon('games', 'id') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('games', 'name')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.games.col === 'name'" (click)="toggleTableSort('games', 'name')">
+                        <span>Tên Game</span><span class="sort-arrow">{{ getTableSortIcon('games', 'name') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('games', 'publisher')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.games.col === 'publisher'" (click)="toggleTableSort('games', 'publisher')">
+                        <span>Nhà phát hành</span><span class="sort-arrow">{{ getTableSortIcon('games', 'publisher') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('games', 'slug')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.games.col === 'slug'" (click)="toggleTableSort('games', 'slug')">
+                        <span>Slug URL</span><span class="sort-arrow">{{ getTableSortIcon('games', 'slug') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('games', 'status')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.games.col === 'status'" (click)="toggleTableSort('games', 'status')">
+                        <span>Trạng thái</span><span class="sort-arrow">{{ getTableSortIcon('games', 'status') }}</span>
+                      </button>
+                    </th>
                     <th>Thao tác</th>
+                  </tr>
+                  <tr class="filter-row">
+                    <td></td>
+                    <td><input type="text" [(ngModel)]="gameColFilter.id" (ngModelChange)="tablePage.games = 1" placeholder="ID..." class="col-filter-input" aria-label="Lọc theo ID game" /></td>
+                    <td><input type="text" [(ngModel)]="gameColFilter.name" (ngModelChange)="tablePage.games = 1" placeholder="Lọc tên game..." class="col-filter-input" aria-label="Lọc theo tên game" /></td>
+                    <td><input type="text" [(ngModel)]="gameColFilter.publisher" (ngModelChange)="tablePage.games = 1" placeholder="Lọc NPH..." class="col-filter-input" aria-label="Lọc theo nhà phát hành" /></td>
+                    <td><input type="text" [(ngModel)]="gameColFilter.slug" (ngModelChange)="tablePage.games = 1" placeholder="Lọc slug..." class="col-filter-input" aria-label="Lọc theo slug game" /></td>
+                    <td>
+                      <select [(ngModel)]="gameColFilter.status" (ngModelChange)="tablePage.games = 1" class="col-filter-select" aria-label="Lọc theo trạng thái game">
+                        <option value="ALL">Tất cả</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="HIDDEN">HIDDEN</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button *ngIf="hasGameColFilters()" type="button" class="action-btn delete" (click)="resetGameColFilters()">✕ Xóa lọc</button>
+                    </td>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let g of games">
+                  <tr *ngFor="let g of paginateList(getFilteredGames(), 'games')">
                     <td><img [src]="g.coverUrl || defaultCover" class="cell-thumb-sq" /></td>
                     <td>{{ g.id }}</td>
                     <td><strong>{{ g.name }}</strong></td>
@@ -510,8 +670,22 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                       </div>
                     </td>
                   </tr>
+                  <tr *ngIf="getFilteredGames().length === 0">
+                    <td colspan="7" class="empty-hint">Không tìm thấy game phù hợp với điều kiện lọc.</td>
+                  </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredGames().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getTableStart('games', getFilteredGames().length) }}–{{ getTableEnd('games', getFilteredGames().length) }}</strong> / {{ getFilteredGames().length }} game ({{ productPageSize }}/trang)
+                </span>
+                <div class="pg-controls">
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('games', getFilteredGames().length) <= 1" (click)="setTablePage('games', getSafeTablePage('games', getFilteredGames().length) - 1, getFilteredGames().length)">← Trước</button>
+                  <button type="button" *ngFor="let pg of getTablePageNumbers(getFilteredGames().length)" class="pg-btn" [class.active]="pg === getSafeTablePage('games', getFilteredGames().length)" (click)="setTablePage('games', pg, getFilteredGames().length)">{{ pg }}</button>
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('games', getFilteredGames().length) >= getTableTotalPages(getFilteredGames().length)" (click)="setTablePage('games', getSafeTablePage('games', getFilteredGames().length) + 1, getFilteredGames().length)">Sau →</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -565,15 +739,40 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Tên danh mục</th>
-                    <th>Slug</th>
-                    <th>Mô tả</th>
+                    <th [attr.aria-sort]="getTableAriaSort('categories', 'id')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.categories.col === 'id'" (click)="toggleTableSort('categories', 'id')">
+                        <span>ID</span><span class="sort-arrow">{{ getTableSortIcon('categories', 'id') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('categories', 'name')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.categories.col === 'name'" (click)="toggleTableSort('categories', 'name')">
+                        <span>Tên danh mục</span><span class="sort-arrow">{{ getTableSortIcon('categories', 'name') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('categories', 'slug')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.categories.col === 'slug'" (click)="toggleTableSort('categories', 'slug')">
+                        <span>Slug</span><span class="sort-arrow">{{ getTableSortIcon('categories', 'slug') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('categories', 'description')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.categories.col === 'description'" (click)="toggleTableSort('categories', 'description')">
+                        <span>Mô tả</span><span class="sort-arrow">{{ getTableSortIcon('categories', 'description') }}</span>
+                      </button>
+                    </th>
                     <th>Thao tác</th>
+                  </tr>
+                  <tr class="filter-row">
+                    <td><input type="text" [(ngModel)]="catColFilter.id" (ngModelChange)="tablePage.categories = 1" placeholder="ID..." class="col-filter-input" aria-label="Lọc theo ID danh mục" /></td>
+                    <td><input type="text" [(ngModel)]="catColFilter.name" (ngModelChange)="tablePage.categories = 1" placeholder="Lọc tên..." class="col-filter-input" aria-label="Lọc theo tên danh mục" /></td>
+                    <td><input type="text" [(ngModel)]="catColFilter.slug" (ngModelChange)="tablePage.categories = 1" placeholder="Lọc slug..." class="col-filter-input" aria-label="Lọc theo slug danh mục" /></td>
+                    <td><input type="text" [(ngModel)]="catColFilter.description" (ngModelChange)="tablePage.categories = 1" placeholder="Lọc mô tả..." class="col-filter-input" aria-label="Lọc theo mô tả danh mục" /></td>
+                    <td>
+                      <button *ngIf="hasCategoryColFilters()" type="button" class="action-btn delete" (click)="resetCategoryColFilters()">✕ Xóa lọc</button>
+                    </td>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let c of categories">
+                  <tr *ngFor="let c of paginateList(getFilteredCategories(), 'categories')">
                     <td>{{ c.id }}</td>
                     <td><strong>{{ c.name }}</strong></td>
                     <td><code>{{ c.slug }}</code></td>
@@ -585,8 +784,22 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                       </div>
                     </td>
                   </tr>
+                  <tr *ngIf="getFilteredCategories().length === 0">
+                    <td colspan="5" class="empty-hint">Không tìm thấy danh mục phù hợp với điều kiện lọc.</td>
+                  </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredCategories().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getTableStart('categories', getFilteredCategories().length) }}–{{ getTableEnd('categories', getFilteredCategories().length) }}</strong> / {{ getFilteredCategories().length }} danh mục ({{ productPageSize }}/trang)
+                </span>
+                <div class="pg-controls">
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('categories', getFilteredCategories().length) <= 1" (click)="setTablePage('categories', getSafeTablePage('categories', getFilteredCategories().length) - 1, getFilteredCategories().length)">← Trước</button>
+                  <button type="button" *ngFor="let pg of getTablePageNumbers(getFilteredCategories().length)" class="pg-btn" [class.active]="pg === getSafeTablePage('categories', getFilteredCategories().length)" (click)="setTablePage('categories', pg, getFilteredCategories().length)">{{ pg }}</button>
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('categories', getFilteredCategories().length) >= getTableTotalPages(getFilteredCategories().length)" (click)="setTablePage('categories', getSafeTablePage('categories', getFilteredCategories().length) + 1, getFilteredCategories().length)">Sau →</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -597,9 +810,10 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                 <input 
                   type="text" 
                   [(ngModel)]="orderFilterKeyword" 
+                  (ngModelChange)="tablePage.orders = 1"
                   placeholder="Tìm theo mã đơn, sản phẩm..." 
                   class="input-search" />
-                <select [(ngModel)]="orderFilterStatus" class="select-filter">
+                <select [(ngModel)]="orderFilterStatus" (ngModelChange)="tablePage.orders = 1" class="select-filter">
                   <option value="ALL">-- Tất cả trạng thái --</option>
                   <option value="PENDING_PAYMENT">PENDING_PAYMENT (Chờ thanh toán)</option>
                   <option value="PAID">PAID (Đã thanh toán)</option>
@@ -643,18 +857,71 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Mã đơn</th>
-                    <th>Thời gian</th>
-                    <th>Sản phẩm đặt</th>
-                    <th>Tổng tiền</th>
-                    <th>Ghi chú</th>
-                    <th>Trạng thái</th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'orderCode')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'orderCode'" (click)="toggleTableSort('orders', 'orderCode')">
+                        <span>Mã đơn</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'orderCode') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'createdAt')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'createdAt'" (click)="toggleTableSort('orders', 'createdAt')">
+                        <span>Thời gian</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'createdAt') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'items')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'items'" (click)="toggleTableSort('orders', 'items')">
+                        <span>Sản phẩm đặt</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'items') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'totalAmount')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'totalAmount'" (click)="toggleTableSort('orders', 'totalAmount')">
+                        <span>Tổng tiền</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'totalAmount') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'customerNote')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'customerNote'" (click)="toggleTableSort('orders', 'customerNote')">
+                        <span>Ghi chú</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'customerNote') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('orders', 'orderStatus')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.orders.col === 'orderStatus'" (click)="toggleTableSort('orders', 'orderStatus')">
+                        <span>Trạng thái</span><span class="sort-arrow">{{ getTableSortIcon('orders', 'orderStatus') }}</span>
+                      </button>
+                    </th>
                     <th>Bàn giao số</th>
                     <th>Cập nhật trạng thái</th>
                   </tr>
+                  <tr class="filter-row">
+                    <td><input type="text" [(ngModel)]="orderColFilter.orderCode" (ngModelChange)="tablePage.orders = 1" placeholder="Lọc mã đơn..." class="col-filter-input" aria-label="Lọc theo mã đơn" /></td>
+                    <td><input type="text" [(ngModel)]="orderColFilter.date" (ngModelChange)="tablePage.orders = 1" placeholder="dd/MM/yyyy..." class="col-filter-input" aria-label="Lọc theo thời gian" /></td>
+                    <td><input type="text" [(ngModel)]="orderColFilter.product" (ngModelChange)="tablePage.orders = 1" placeholder="Lọc sản phẩm..." class="col-filter-input" aria-label="Lọc theo sản phẩm đặt" /></td>
+                    <td>
+                      <select [(ngModel)]="orderColFilter.amountRange" (ngModelChange)="tablePage.orders = 1" class="col-filter-select" aria-label="Lọc theo tổng tiền">
+                        <option value="ALL">Tất cả</option>
+                        <option value="UNDER_200K">&lt; 200.000đ</option>
+                        <option value="200K_1M">200k – 1 triệu</option>
+                        <option value="OVER_1M">&gt; 1 triệu</option>
+                      </select>
+                    </td>
+                    <td><input type="text" [(ngModel)]="orderColFilter.note" (ngModelChange)="tablePage.orders = 1" placeholder="Lọc ghi chú..." class="col-filter-input" aria-label="Lọc theo ghi chú" /></td>
+                    <td>
+                      <select [(ngModel)]="orderFilterStatus" (ngModelChange)="tablePage.orders = 1" class="col-filter-select" aria-label="Lọc theo trạng thái đơn">
+                        <option value="ALL">Tất cả</option>
+                        <option value="PENDING_PAYMENT">PENDING_PAYMENT</option>
+                        <option value="PAID">PAID</option>
+                        <option value="PROCESSING">PROCESSING</option>
+                        <option value="COMPLETED">COMPLETED</option>
+                        <option value="CANCELLED">CANCELLED</option>
+                        <option value="REFUNDED">REFUNDED</option>
+                      </select>
+                    </td>
+                    <td></td>
+                    <td>
+                      <button *ngIf="hasOrderColFilters()" type="button" class="action-btn delete" (click)="resetOrderColFilters()">✕ Xóa lọc</button>
+                    </td>
+                  </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let o of getFilteredOrders()">
+                  <tr *ngFor="let o of paginateList(getFilteredOrders(), 'orders')">
                     <td><code>{{ o.orderCode }}</code></td>
                     <td>{{ o.createdAt | date:'HH:mm dd/MM/yyyy' }}</td>
                     <td>
@@ -692,6 +959,17 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                   </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredOrders().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getTableStart('orders', getFilteredOrders().length) }}–{{ getTableEnd('orders', getFilteredOrders().length) }}</strong> / {{ getFilteredOrders().length }} đơn hàng ({{ productPageSize }}/trang)
+                </span>
+                <div class="pg-controls">
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('orders', getFilteredOrders().length) <= 1" (click)="setTablePage('orders', getSafeTablePage('orders', getFilteredOrders().length) - 1, getFilteredOrders().length)">← Trước</button>
+                  <button type="button" *ngFor="let pg of getTablePageNumbers(getFilteredOrders().length)" class="pg-btn" [class.active]="pg === getSafeTablePage('orders', getFilteredOrders().length)" (click)="setTablePage('orders', pg, getFilteredOrders().length)">{{ pg }}</button>
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('orders', getFilteredOrders().length) >= getTableTotalPages(getFilteredOrders().length)" (click)="setTablePage('orders', getSafeTablePage('orders', getFilteredOrders().length) + 1, getFilteredOrders().length)">Sau →</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -704,17 +982,66 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>ID</th>
-                    <th>Họ và tên</th>
-                    <th>Email</th>
-                    <th>Số điện thoại</th>
-                    <th>Vai trò (Roles)</th>
-                    <th>Trạng thái</th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'userId')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'userId'" (click)="toggleTableSort('users', 'userId')">
+                        <span>ID</span><span class="sort-arrow">{{ getTableSortIcon('users', 'userId') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'fullName')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'fullName'" (click)="toggleTableSort('users', 'fullName')">
+                        <span>Họ và tên</span><span class="sort-arrow">{{ getTableSortIcon('users', 'fullName') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'email')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'email'" (click)="toggleTableSort('users', 'email')">
+                        <span>Email</span><span class="sort-arrow">{{ getTableSortIcon('users', 'email') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'phone')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'phone'" (click)="toggleTableSort('users', 'phone')">
+                        <span>Số điện thoại</span><span class="sort-arrow">{{ getTableSortIcon('users', 'phone') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'roles')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'roles'" (click)="toggleTableSort('users', 'roles')">
+                        <span>Vai trò (Roles)</span><span class="sort-arrow">{{ getTableSortIcon('users', 'roles') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'userStatus')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'userStatus'" (click)="toggleTableSort('users', 'userStatus')">
+                        <span>Trạng thái</span><span class="sort-arrow">{{ getTableSortIcon('users', 'userStatus') }}</span>
+                      </button>
+                    </th>
                     <th>Thao tác phân quyền</th>
+                  </tr>
+                  <tr class="filter-row">
+                    <td><input type="text" [(ngModel)]="userColFilter.id" (ngModelChange)="tablePage.users = 1" placeholder="ID..." class="col-filter-input" aria-label="Lọc theo ID người dùng" /></td>
+                    <td><input type="text" [(ngModel)]="userColFilter.fullName" (ngModelChange)="tablePage.users = 1" placeholder="Lọc họ tên..." class="col-filter-input" aria-label="Lọc theo họ tên" /></td>
+                    <td><input type="text" [(ngModel)]="userColFilter.email" (ngModelChange)="tablePage.users = 1" placeholder="Lọc email..." class="col-filter-input" aria-label="Lọc theo email" /></td>
+                    <td><input type="text" [(ngModel)]="userColFilter.phone" (ngModelChange)="tablePage.users = 1" placeholder="Lọc SĐT..." class="col-filter-input" aria-label="Lọc theo số điện thoại" /></td>
+                    <td>
+                      <select [(ngModel)]="userColFilter.role" (ngModelChange)="tablePage.users = 1" class="col-filter-select" aria-label="Lọc theo vai trò">
+                        <option value="ALL">Tất cả</option>
+                        <option value="ADMIN">ADMIN</option>
+                        <option value="STAFF">STAFF</option>
+                        <option value="CUSTOMER">CUSTOMER</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="userColFilter.status" (ngModelChange)="tablePage.users = 1" class="col-filter-select" aria-label="Lọc theo trạng thái tài khoản">
+                        <option value="ALL">Tất cả</option>
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="LOCKED">LOCKED</option>
+                        <option value="PENDING_VERIFICATION">PENDING_VERIFICATION</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button *ngIf="hasUserColFilters()" type="button" class="action-btn delete" (click)="resetUserColFilters()">✕ Xóa lọc</button>
+                    </td>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let u of users">
+                  <tr *ngFor="let u of paginateList(getFilteredUsers(), 'users')">
                     <td>{{ u.userId }}</td>
                     <td><strong>{{ u.fullName }}</strong></td>
                     <td>{{ u.email }}</td>
@@ -753,8 +1080,22 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                       </div>
                     </td>
                   </tr>
+                  <tr *ngIf="getFilteredUsers().length === 0">
+                    <td colspan="7" class="empty-hint">Không tìm thấy người dùng phù hợp với điều kiện lọc.</td>
+                  </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredUsers().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getTableStart('users', getFilteredUsers().length) }}–{{ getTableEnd('users', getFilteredUsers().length) }}</strong> / {{ getFilteredUsers().length }} người dùng ({{ productPageSize }}/trang)
+                </span>
+                <div class="pg-controls">
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('users', getFilteredUsers().length) <= 1" (click)="setTablePage('users', getSafeTablePage('users', getFilteredUsers().length) - 1, getFilteredUsers().length)">← Trước</button>
+                  <button type="button" *ngFor="let pg of getTablePageNumbers(getFilteredUsers().length)" class="pg-btn" [class.active]="pg === getSafeTablePage('users', getFilteredUsers().length)" (click)="setTablePage('users', pg, getFilteredUsers().length)">{{ pg }}</button>
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('users', getFilteredUsers().length) >= getTableTotalPages(getFilteredUsers().length)" (click)="setTablePage('users', getSafeTablePage('users', getFilteredUsers().length) + 1, getFilteredUsers().length)">Sau →</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -798,18 +1139,88 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>SKU</th>
-                    <th>Tên sản phẩm</th>
-                    <th>Game</th>
-                    <th>Khả dụng (AVAILABLE)</th>
-                    <th>Đang giữ (RESERVED)</th>
-                    <th>Đã bán (SOLD)</th>
-                    <th>Trạng thái</th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'sku')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'sku'" (click)="toggleTableSort('stock', 'sku')">
+                        <span>SKU</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'sku') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'name')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'name'" (click)="toggleTableSort('stock', 'name')">
+                        <span>Tên sản phẩm</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'name') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'game')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'game'" (click)="toggleTableSort('stock', 'game')">
+                        <span>Game</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'game') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'available')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'available'" (click)="toggleTableSort('stock', 'available')">
+                        <span>Khả dụng (AVAILABLE)</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'available') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'reserved')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'reserved'" (click)="toggleTableSort('stock', 'reserved')">
+                        <span>Đang giữ (RESERVED)</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'reserved') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'sold')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'sold'" (click)="toggleTableSort('stock', 'sold')">
+                        <span>Đã bán (SOLD)</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'sold') }}</span>
+                      </button>
+                    </th>
+                    <th [attr.aria-sort]="getTableAriaSort('stock', 'status')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.stock.col === 'status'" (click)="toggleTableSort('stock', 'status')">
+                        <span>Trạng thái</span><span class="sort-arrow">{{ getTableSortIcon('stock', 'status') }}</span>
+                      </button>
+                    </th>
                     <th>Thao tác</th>
+                  </tr>
+                  <tr class="filter-row">
+                    <td><input type="text" [(ngModel)]="stockColFilter.sku" (ngModelChange)="tablePage.stock = 1" placeholder="Lọc SKU..." class="col-filter-input" aria-label="Lọc SKU tồn kho" /></td>
+                    <td><input type="text" [(ngModel)]="stockColFilter.name" (ngModelChange)="tablePage.stock = 1" placeholder="Lọc tên..." class="col-filter-input" aria-label="Lọc tên sản phẩm tồn kho" /></td>
+                    <td>
+                      <select [(ngModel)]="stockColFilter.gameId" (ngModelChange)="tablePage.stock = 1" class="col-filter-select" aria-label="Lọc tồn kho theo game">
+                        <option [ngValue]="undefined">Tất cả</option>
+                        <option *ngFor="let g of games" [ngValue]="g.id">{{ g.name }}</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="stockColFilter.available" (ngModelChange)="tablePage.stock = 1" class="col-filter-select" aria-label="Lọc theo khả dụng">
+                        <option value="ALL">Tất cả</option>
+                        <option value="IN_STOCK">&gt; 0</option>
+                        <option value="LOW_STOCK">≤ 5</option>
+                        <option value="OUT_OF_STOCK">= 0</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="stockColFilter.reserved" (ngModelChange)="tablePage.stock = 1" class="col-filter-select" aria-label="Lọc theo đang giữ">
+                        <option value="ALL">Tất cả</option>
+                        <option value="HAS_RESERVED">&gt; 0</option>
+                        <option value="NO_RESERVED">= 0</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="stockColFilter.sold" (ngModelChange)="tablePage.stock = 1" class="col-filter-select" aria-label="Lọc theo đã bán">
+                        <option value="ALL">Tất cả</option>
+                        <option value="HAS_SOLD">&gt; 0</option>
+                        <option value="NO_SOLD">= 0</option>
+                      </select>
+                    </td>
+                    <td>
+                      <select [(ngModel)]="stockColFilter.status" (ngModelChange)="tablePage.stock = 1" class="col-filter-select" aria-label="Lọc theo trạng thái kho">
+                        <option value="ALL">Tất cả</option>
+                        <option value="OK">ĐỦ KHO</option>
+                        <option value="LOW">SẮP HẾT</option>
+                      </select>
+                    </td>
+                    <td>
+                      <button *ngIf="hasStockColFilters()" type="button" class="action-btn delete" (click)="resetStockColFilters()">✕ Xóa lọc</button>
+                    </td>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let p of products">
+                  <tr *ngFor="let p of paginateList(getFilteredStockProducts(), 'stock')">
                     <td><code>{{ p.sku }}</code></td>
                     <td><strong>{{ p.name }}</strong></td>
                     <td>{{ p.game.name }}</td>
@@ -825,8 +1236,22 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
                       <button type="button" class="action-btn edit" (click)="openInventoryModal(p)">+ Nhập kho</button>
                     </td>
                   </tr>
+                  <tr *ngIf="getFilteredStockProducts().length === 0">
+                    <td colspan="8" class="empty-hint">Không tìm thấy sản phẩm tồn kho phù hợp với điều kiện lọc.</td>
+                  </tr>
                 </tbody>
               </table>
+
+              <div *ngIf="getFilteredStockProducts().length > 0" class="admin-pagination">
+                <span class="pg-summary">
+                  Hiển thị <strong>{{ getTableStart('stock', getFilteredStockProducts().length) }}–{{ getTableEnd('stock', getFilteredStockProducts().length) }}</strong> / {{ getFilteredStockProducts().length }} sản phẩm ({{ productPageSize }}/trang)
+                </span>
+                <div class="pg-controls">
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('stock', getFilteredStockProducts().length) <= 1" (click)="setTablePage('stock', getSafeTablePage('stock', getFilteredStockProducts().length) - 1, getFilteredStockProducts().length)">← Trước</button>
+                  <button type="button" *ngFor="let pg of getTablePageNumbers(getFilteredStockProducts().length)" class="pg-btn" [class.active]="pg === getSafeTablePage('stock', getFilteredStockProducts().length)" (click)="setTablePage('stock', pg, getFilteredStockProducts().length)">{{ pg }}</button>
+                  <button type="button" class="pg-btn" [disabled]="getSafeTablePage('stock', getFilteredStockProducts().length) >= getTableTotalPages(getFilteredStockProducts().length)" (click)="setTablePage('stock', getSafeTablePage('stock', getFilteredStockProducts().length) + 1, getFilteredStockProducts().length)">Sau →</button>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -1337,6 +1762,95 @@ type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'ORDERS' | '
       padding: 12px 16px;
       border-bottom: 1px solid var(--wg-border);
       color: var(--wg-ink);
+    }
+    .th-sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: none;
+      border: none;
+      padding: 0;
+      font: inherit;
+      font-weight: 600;
+      color: var(--wg-ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .th-sort-btn:hover,
+    .th-sort-btn.active {
+      color: var(--wg-blue);
+    }
+    .sort-arrow {
+      font-size: 11px;
+      opacity: 0.7;
+    }
+    .th-sort-btn.active .sort-arrow {
+      opacity: 1;
+    }
+    .filter-row td {
+      padding: 6px 10px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--wg-border);
+    }
+    .col-filter-input,
+    .col-filter-select {
+      width: 100%;
+      min-width: 88px;
+      height: 30px;
+      padding: 0 8px;
+      border: 1px solid var(--wg-border-input);
+      border-radius: 6px;
+      background: #ffffff;
+      font-size: 12px;
+      color: var(--wg-ink);
+    }
+    .col-filter-input:focus,
+    .col-filter-select:focus {
+      outline: none;
+      border-color: var(--wg-blue);
+    }
+    .admin-pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #f8fafc;
+      border-top: 1px solid var(--wg-border);
+      font-size: 12.5px;
+      color: var(--wg-ink-3);
+    }
+    .pg-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .pg-btn {
+      min-width: 32px;
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 6px;
+      border: 1px solid var(--wg-border-input);
+      background: #ffffff;
+      color: var(--wg-ink-2);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pg-btn:hover:not(:disabled) {
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .pg-btn.active {
+      background: var(--wg-blue);
+      border-color: var(--wg-blue);
+      color: #ffffff;
+    }
+    .pg-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .cell-thumb {
       width: 52px;
@@ -1850,9 +2364,74 @@ export class AdminComponent implements OnInit {
   users: AdminUserResponse[] = [];
   stockMap: Record<number, StockResponse> = {};
 
-  // Filter
+  // Filter, Sort & Pagination (Products Table)
   productFilterKeyword = '';
   filterGameId?: number;
+  productPage = 1;
+  readonly productPageSize = 10;
+  productSortCol: '' | 'sku' | 'name' | 'game' | 'category' | 'price' | 'stock' | 'status' = '';
+  productSortDir: 'asc' | 'desc' = 'asc';
+  prodColFilter = {
+    sku: '',
+    name: '',
+    categoryId: undefined as number | undefined,
+    priceRange: 'ALL' as 'ALL' | 'UNDER_200K' | '200K_1M' | 'OVER_1M',
+    stock: 'ALL' as 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK',
+    status: 'ALL' as 'ALL' | 'ACTIVE' | 'DRAFT' | 'HIDDEN'
+  };
+
+  // Shared Sort, Pagination & Column Filters (Games, Categories, Orders, Users, Stock)
+  tableSort: Record<AdminTableKey, { col: string; dir: 'asc' | 'desc' }> = {
+    games: { col: '', dir: 'asc' },
+    categories: { col: '', dir: 'asc' },
+    orders: { col: '', dir: 'asc' },
+    users: { col: '', dir: 'asc' },
+    stock: { col: '', dir: 'asc' }
+  };
+  tablePage: Record<AdminTableKey, number> = {
+    games: 1,
+    categories: 1,
+    orders: 1,
+    users: 1,
+    stock: 1
+  };
+  gameColFilter = {
+    id: '',
+    name: '',
+    publisher: '',
+    slug: '',
+    status: 'ALL' as 'ALL' | 'ACTIVE' | 'HIDDEN'
+  };
+  catColFilter = {
+    id: '',
+    name: '',
+    slug: '',
+    description: ''
+  };
+  orderColFilter = {
+    orderCode: '',
+    date: '',
+    product: '',
+    amountRange: 'ALL' as 'ALL' | 'UNDER_200K' | '200K_1M' | 'OVER_1M',
+    note: ''
+  };
+  userColFilter = {
+    id: '',
+    fullName: '',
+    email: '',
+    phone: '',
+    role: 'ALL' as 'ALL' | 'ADMIN' | 'STAFF' | 'CUSTOMER',
+    status: 'ALL' as 'ALL' | 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION'
+  };
+  stockColFilter = {
+    sku: '',
+    name: '',
+    gameId: undefined as number | undefined,
+    available: 'ALL' as 'ALL' | 'IN_STOCK' | 'LOW_STOCK' | 'OUT_OF_STOCK',
+    reserved: 'ALL' as 'ALL' | 'HAS_RESERVED' | 'NO_RESERVED',
+    sold: 'ALL' as 'ALL' | 'HAS_SOLD' | 'NO_SOLD',
+    status: 'ALL' as 'ALL' | 'OK' | 'LOW'
+  };
 
   // Product Modal Form
   showProductModal = false;
@@ -1974,8 +2553,30 @@ export class AdminComponent implements OnInit {
       .pipe(catchError(() => of(null)))
       .subscribe(res => {
         if (res?.data?.content) {
-          this.products = res.data.content;
-          this.loadAllProductStocks();
+          const firstPage = res.data.content;
+          const totalPages = res.data.totalPages || 1;
+          if (totalPages > 1) {
+            const extraCalls = [];
+            for (let p = 1; p < totalPages; p++) {
+              extraCalls.push(
+                this.productService.getAdminProducts(undefined, undefined, undefined, undefined, p, 50)
+                  .pipe(catchError(() => of(null)))
+              );
+            }
+            forkJoin(extraCalls).subscribe(morePages => {
+              const all = [...firstPage];
+              morePages.forEach(mp => {
+                if (mp?.data?.content) {
+                  all.push(...mp.data.content);
+                }
+              });
+              this.products = all;
+              this.loadAllProductStocks();
+            });
+          } else {
+            this.products = firstPage;
+            this.loadAllProductStocks();
+          }
         }
       });
 
@@ -2078,6 +2679,175 @@ export class AdminComponent implements OnInit {
     return this.products.filter(p => this.getAvailableStock(p.id) <= 5);
   }
 
+  toggleTableSort(key: AdminTableKey, col: string): void {
+    const cur = this.tableSort[key];
+    if (cur.col === col) {
+      cur.dir = cur.dir === 'asc' ? 'desc' : 'asc';
+    } else {
+      cur.col = col;
+      cur.dir = 'asc';
+    }
+    this.tablePage[key] = 1;
+  }
+
+  getTableSortIcon(key: AdminTableKey, col: string): string {
+    const cur = this.tableSort[key];
+    if (cur.col !== col) return '⇅';
+    return cur.dir === 'asc' ? '▲' : '▼';
+  }
+
+  getTableAriaSort(key: AdminTableKey, col: string): string {
+    const cur = this.tableSort[key];
+    if (cur.col !== col) return 'none';
+    return cur.dir === 'asc' ? 'ascending' : 'descending';
+  }
+
+  getTableTotalPages(total: number): number {
+    return Math.max(1, Math.ceil(total / this.productPageSize));
+  }
+
+  getSafeTablePage(key: AdminTableKey, total: number): number {
+    return Math.min(Math.max(1, this.tablePage[key]), this.getTableTotalPages(total));
+  }
+
+  setTablePage(key: AdminTableKey, page: number, total: number): void {
+    this.tablePage[key] = Math.min(Math.max(1, page), this.getTableTotalPages(total));
+  }
+
+  getTablePageNumbers(total: number): number[] {
+    return Array.from({ length: this.getTableTotalPages(total) }, (_, i) => i + 1);
+  }
+
+  paginateList<T>(items: T[], key: AdminTableKey): T[] {
+    const page = this.getSafeTablePage(key, items.length);
+    const start = (page - 1) * this.productPageSize;
+    return items.slice(start, start + this.productPageSize);
+  }
+
+  getTableStart(key: AdminTableKey, total: number): number {
+    if (total === 0) return 0;
+    return (this.getSafeTablePage(key, total) - 1) * this.productPageSize + 1;
+  }
+
+  getTableEnd(key: AdminTableKey, total: number): number {
+    return Math.min(this.getSafeTablePage(key, total) * this.productPageSize, total);
+  }
+
+  private formatDateForFilter(iso?: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso.toLowerCase();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    return `${pad(d.getHours())}:${pad(d.getMinutes())} ${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${iso}`.toLowerCase();
+  }
+
+  getFilteredGames(): GameResponse[] {
+    let result = [...this.games];
+    if (this.gameColFilter.id.trim()) {
+      const kw = this.gameColFilter.id.trim();
+      result = result.filter(g => String(g.id).includes(kw));
+    }
+    if (this.gameColFilter.name.trim()) {
+      const kw = this.gameColFilter.name.toLowerCase().trim();
+      result = result.filter(g => g.name.toLowerCase().includes(kw));
+    }
+    if (this.gameColFilter.publisher.trim()) {
+      const kw = this.gameColFilter.publisher.toLowerCase().trim();
+      result = result.filter(g => (g.publisher || '').toLowerCase().includes(kw));
+    }
+    if (this.gameColFilter.slug.trim()) {
+      const kw = this.gameColFilter.slug.toLowerCase().trim();
+      result = result.filter(g => (g.slug || '').toLowerCase().includes(kw));
+    }
+    if (this.gameColFilter.status !== 'ALL') {
+      result = result.filter(g => g.status === this.gameColFilter.status);
+    }
+    const { col, dir } = this.tableSort.games;
+    if (col) {
+      const sign = dir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (col) {
+          case 'id': cmp = a.id - b.id; break;
+          case 'name': cmp = a.name.localeCompare(b.name, 'vi'); break;
+          case 'publisher': cmp = (a.publisher || '').localeCompare(b.publisher || '', 'vi'); break;
+          case 'slug': cmp = (a.slug || '').localeCompare(b.slug || '', 'vi'); break;
+          case 'status': cmp = (a.status || '').localeCompare(b.status || '', 'vi'); break;
+        }
+        return cmp * sign;
+      });
+    }
+    return result;
+  }
+
+  hasGameColFilters(): boolean {
+    return !!(
+      this.gameColFilter.id.trim() ||
+      this.gameColFilter.name.trim() ||
+      this.gameColFilter.publisher.trim() ||
+      this.gameColFilter.slug.trim() ||
+      this.gameColFilter.status !== 'ALL' ||
+      this.tableSort.games.col
+    );
+  }
+
+  resetGameColFilters(): void {
+    this.gameColFilter = { id: '', name: '', publisher: '', slug: '', status: 'ALL' };
+    this.tableSort.games = { col: '', dir: 'asc' };
+    this.tablePage.games = 1;
+  }
+
+  getFilteredCategories(): CategoryResponse[] {
+    let result = [...this.categories];
+    if (this.catColFilter.id.trim()) {
+      const kw = this.catColFilter.id.trim();
+      result = result.filter(c => String(c.id).includes(kw));
+    }
+    if (this.catColFilter.name.trim()) {
+      const kw = this.catColFilter.name.toLowerCase().trim();
+      result = result.filter(c => c.name.toLowerCase().includes(kw));
+    }
+    if (this.catColFilter.slug.trim()) {
+      const kw = this.catColFilter.slug.toLowerCase().trim();
+      result = result.filter(c => (c.slug || '').toLowerCase().includes(kw));
+    }
+    if (this.catColFilter.description.trim()) {
+      const kw = this.catColFilter.description.toLowerCase().trim();
+      result = result.filter(c => (c.description || '').toLowerCase().includes(kw));
+    }
+    const { col, dir } = this.tableSort.categories;
+    if (col) {
+      const sign = dir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (col) {
+          case 'id': cmp = a.id - b.id; break;
+          case 'name': cmp = a.name.localeCompare(b.name, 'vi'); break;
+          case 'slug': cmp = (a.slug || '').localeCompare(b.slug || '', 'vi'); break;
+          case 'description': cmp = (a.description || '').localeCompare(b.description || '', 'vi'); break;
+        }
+        return cmp * sign;
+      });
+    }
+    return result;
+  }
+
+  hasCategoryColFilters(): boolean {
+    return !!(
+      this.catColFilter.id.trim() ||
+      this.catColFilter.name.trim() ||
+      this.catColFilter.slug.trim() ||
+      this.catColFilter.description.trim() ||
+      this.tableSort.categories.col
+    );
+  }
+
+  resetCategoryColFilters(): void {
+    this.catColFilter = { id: '', name: '', slug: '', description: '' };
+    this.tableSort.categories = { col: '', dir: 'asc' };
+    this.tablePage.categories = 1;
+  }
+
   getFilteredOrders(): OrderResponse[] {
     let result = [...this.orders];
     if (this.orderFilterStatus !== 'ALL') {
@@ -2090,11 +2860,308 @@ export class AdminComponent implements OnInit {
         o.items.some(it => it.productName.toLowerCase().includes(kw))
       );
     }
+    if (this.orderColFilter.orderCode.trim()) {
+      const kw = this.orderColFilter.orderCode.toLowerCase().trim();
+      result = result.filter(o => o.orderCode.toLowerCase().includes(kw));
+    }
+    if (this.orderColFilter.date.trim()) {
+      const kw = this.orderColFilter.date.toLowerCase().trim();
+      result = result.filter(o => this.formatDateForFilter(o.createdAt).includes(kw));
+    }
+    if (this.orderColFilter.product.trim()) {
+      const kw = this.orderColFilter.product.toLowerCase().trim();
+      result = result.filter(o => o.items.some(it => it.productName.toLowerCase().includes(kw)));
+    }
+    if (this.orderColFilter.amountRange !== 'ALL') {
+      result = result.filter(o => {
+        if (this.orderColFilter.amountRange === 'UNDER_200K') return o.totalAmount < 200000;
+        if (this.orderColFilter.amountRange === '200K_1M') return o.totalAmount >= 200000 && o.totalAmount <= 1000000;
+        return o.totalAmount > 1000000;
+      });
+    }
+    if (this.orderColFilter.note.trim()) {
+      const kw = this.orderColFilter.note.toLowerCase().trim();
+      result = result.filter(o => (o.customerNote || '').toLowerCase().includes(kw));
+    }
+    const { col, dir } = this.tableSort.orders;
+    if (col) {
+      const sign = dir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (col) {
+          case 'orderCode': cmp = a.orderCode.localeCompare(b.orderCode, 'vi'); break;
+          case 'createdAt': cmp = new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(); break;
+          case 'items': {
+            const aName = a.items.map(i => i.productName).join(', ');
+            const bName = b.items.map(i => i.productName).join(', ');
+            cmp = aName.localeCompare(bName, 'vi');
+            break;
+          }
+          case 'totalAmount': cmp = a.totalAmount - b.totalAmount; break;
+          case 'customerNote': cmp = (a.customerNote || '').localeCompare(b.customerNote || '', 'vi'); break;
+          case 'orderStatus': cmp = a.orderStatus.localeCompare(b.orderStatus, 'vi'); break;
+        }
+        return cmp * sign;
+      });
+    }
     return result;
+  }
+
+  hasOrderColFilters(): boolean {
+    return !!(
+      this.orderFilterKeyword.trim() ||
+      this.orderFilterStatus !== 'ALL' ||
+      this.orderColFilter.orderCode.trim() ||
+      this.orderColFilter.date.trim() ||
+      this.orderColFilter.product.trim() ||
+      this.orderColFilter.amountRange !== 'ALL' ||
+      this.orderColFilter.note.trim() ||
+      this.tableSort.orders.col
+    );
+  }
+
+  resetOrderColFilters(): void {
+    this.orderFilterKeyword = '';
+    this.orderFilterStatus = 'ALL';
+    this.orderColFilter = { orderCode: '', date: '', product: '', amountRange: 'ALL', note: '' };
+    this.tableSort.orders = { col: '', dir: 'asc' };
+    this.tablePage.orders = 1;
+  }
+
+  getFilteredUsers(): AdminUserResponse[] {
+    let result = [...this.users];
+    if (this.userColFilter.id.trim()) {
+      const kw = this.userColFilter.id.trim();
+      result = result.filter(u => String(u.userId).includes(kw));
+    }
+    if (this.userColFilter.fullName.trim()) {
+      const kw = this.userColFilter.fullName.toLowerCase().trim();
+      result = result.filter(u => (u.fullName || '').toLowerCase().includes(kw));
+    }
+    if (this.userColFilter.email.trim()) {
+      const kw = this.userColFilter.email.toLowerCase().trim();
+      result = result.filter(u => (u.email || '').toLowerCase().includes(kw));
+    }
+    if (this.userColFilter.phone.trim()) {
+      const kw = this.userColFilter.phone.toLowerCase().trim();
+      result = result.filter(u => (u.phone || '').toLowerCase().includes(kw));
+    }
+    if (this.userColFilter.role !== 'ALL') {
+      result = result.filter(u => u.roles.includes(this.userColFilter.role));
+    }
+    if (this.userColFilter.status !== 'ALL') {
+      result = result.filter(u => u.userStatus === this.userColFilter.status);
+    }
+    const { col, dir } = this.tableSort.users;
+    if (col) {
+      const sign = dir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (col) {
+          case 'userId': cmp = a.userId - b.userId; break;
+          case 'fullName': cmp = (a.fullName || '').localeCompare(b.fullName || '', 'vi'); break;
+          case 'email': cmp = (a.email || '').localeCompare(b.email || '', 'vi'); break;
+          case 'phone': cmp = (a.phone || '').localeCompare(b.phone || '', 'vi'); break;
+          case 'roles': cmp = a.roles.join(',').localeCompare(b.roles.join(','), 'vi'); break;
+          case 'userStatus': cmp = (a.userStatus || '').localeCompare(b.userStatus || '', 'vi'); break;
+        }
+        return cmp * sign;
+      });
+    }
+    return result;
+  }
+
+  hasUserColFilters(): boolean {
+    return !!(
+      this.userColFilter.id.trim() ||
+      this.userColFilter.fullName.trim() ||
+      this.userColFilter.email.trim() ||
+      this.userColFilter.phone.trim() ||
+      this.userColFilter.role !== 'ALL' ||
+      this.userColFilter.status !== 'ALL' ||
+      this.tableSort.users.col
+    );
+  }
+
+  resetUserColFilters(): void {
+    this.userColFilter = { id: '', fullName: '', email: '', phone: '', role: 'ALL', status: 'ALL' };
+    this.tableSort.users = { col: '', dir: 'asc' };
+    this.tablePage.users = 1;
+  }
+
+  getFilteredStockProducts(): ProductResponse[] {
+    let result = [...this.products];
+    if (this.stockColFilter.sku.trim()) {
+      const kw = this.stockColFilter.sku.toLowerCase().trim();
+      result = result.filter(p => p.sku.toLowerCase().includes(kw));
+    }
+    if (this.stockColFilter.name.trim()) {
+      const kw = this.stockColFilter.name.toLowerCase().trim();
+      result = result.filter(p => p.name.toLowerCase().includes(kw));
+    }
+    if (this.stockColFilter.gameId) {
+      result = result.filter(p => p.game && p.game.id === this.stockColFilter.gameId);
+    }
+    if (this.stockColFilter.available !== 'ALL') {
+      result = result.filter(p => {
+        const s = this.getAvailableStock(p.id);
+        if (this.stockColFilter.available === 'IN_STOCK') return s > 0;
+        if (this.stockColFilter.available === 'LOW_STOCK') return s <= 5;
+        return s === 0;
+      });
+    }
+    if (this.stockColFilter.reserved !== 'ALL') {
+      result = result.filter(p => {
+        const r = this.getReservedStock(p.id);
+        return this.stockColFilter.reserved === 'HAS_RESERVED' ? r > 0 : r === 0;
+      });
+    }
+    if (this.stockColFilter.sold !== 'ALL') {
+      result = result.filter(p => {
+        const s = this.getSoldStock(p.id);
+        return this.stockColFilter.sold === 'HAS_SOLD' ? s > 0 : s === 0;
+      });
+    }
+    if (this.stockColFilter.status !== 'ALL') {
+      result = result.filter(p => {
+        const ok = this.getAvailableStock(p.id) > 5;
+        return this.stockColFilter.status === 'OK' ? ok : !ok;
+      });
+    }
+    const { col, dir } = this.tableSort.stock;
+    if (col) {
+      const sign = dir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (col) {
+          case 'sku': cmp = a.sku.localeCompare(b.sku, 'vi'); break;
+          case 'name': cmp = a.name.localeCompare(b.name, 'vi'); break;
+          case 'game': cmp = (a.game?.name || '').localeCompare(b.game?.name || '', 'vi'); break;
+          case 'available': cmp = this.getAvailableStock(a.id) - this.getAvailableStock(b.id); break;
+          case 'reserved': cmp = this.getReservedStock(a.id) - this.getReservedStock(b.id); break;
+          case 'sold': cmp = this.getSoldStock(a.id) - this.getSoldStock(b.id); break;
+          case 'status': cmp = (this.getAvailableStock(a.id) > 5 ? 1 : 0) - (this.getAvailableStock(b.id) > 5 ? 1 : 0); break;
+        }
+        return cmp * sign;
+      });
+    }
+    return result;
+  }
+
+  hasStockColFilters(): boolean {
+    return !!(
+      this.stockColFilter.sku.trim() ||
+      this.stockColFilter.name.trim() ||
+      this.stockColFilter.gameId ||
+      this.stockColFilter.available !== 'ALL' ||
+      this.stockColFilter.reserved !== 'ALL' ||
+      this.stockColFilter.sold !== 'ALL' ||
+      this.stockColFilter.status !== 'ALL' ||
+      this.tableSort.stock.col
+    );
+  }
+
+  resetStockColFilters(): void {
+    this.stockColFilter = {
+      sku: '',
+      name: '',
+      gameId: undefined,
+      available: 'ALL',
+      reserved: 'ALL',
+      sold: 'ALL',
+      status: 'ALL'
+    };
+    this.tableSort.stock = { col: '', dir: 'asc' };
+    this.tablePage.stock = 1;
+  }
+
+  toggleProductSort(col: 'sku' | 'name' | 'game' | 'category' | 'price' | 'stock' | 'status'): void {
+    if (this.productSortCol === col) {
+      this.productSortDir = this.productSortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.productSortCol = col;
+      this.productSortDir = 'asc';
+    }
+    this.productPage = 1;
+  }
+
+  getProductSortIcon(col: 'sku' | 'name' | 'game' | 'category' | 'price' | 'stock' | 'status'): string {
+    if (this.productSortCol !== col) return '⇅';
+    return this.productSortDir === 'asc' ? '▲' : '▼';
+  }
+
+  getProductAriaSort(col: 'sku' | 'name' | 'game' | 'category' | 'price' | 'stock' | 'status'): string {
+    if (this.productSortCol !== col) return 'none';
+    return this.productSortDir === 'asc' ? 'ascending' : 'descending';
+  }
+
+  hasProductColFilters(): boolean {
+    return !!(
+      this.productFilterKeyword.trim() ||
+      this.filterGameId ||
+      this.prodColFilter.sku.trim() ||
+      this.prodColFilter.name.trim() ||
+      this.prodColFilter.categoryId ||
+      this.prodColFilter.priceRange !== 'ALL' ||
+      this.prodColFilter.stock !== 'ALL' ||
+      this.prodColFilter.status !== 'ALL' ||
+      this.productSortCol
+    );
+  }
+
+  resetProductColFilters(): void {
+    this.productFilterKeyword = '';
+    this.filterGameId = undefined;
+    this.productPage = 1;
+    this.productSortCol = '';
+    this.productSortDir = 'asc';
+    this.prodColFilter = {
+      sku: '',
+      name: '',
+      categoryId: undefined,
+      priceRange: 'ALL',
+      stock: 'ALL',
+      status: 'ALL'
+    };
+  }
+
+  getProductTotalPages(): number {
+    return Math.max(1, Math.ceil(this.getFilteredProducts().length / this.productPageSize));
+  }
+
+  getSafeProductPage(): number {
+    return Math.min(Math.max(1, this.productPage), this.getProductTotalPages());
+  }
+
+  setProductPage(page: number): void {
+    this.productPage = Math.min(Math.max(1, page), this.getProductTotalPages());
+  }
+
+  getProductPageNumbers(): number[] {
+    return Array.from({ length: this.getProductTotalPages() }, (_, i) => i + 1);
+  }
+
+  getPaginatedProducts(): ProductResponse[] {
+    const filtered = this.getFilteredProducts();
+    const page = this.getSafeProductPage();
+    const start = (page - 1) * this.productPageSize;
+    return filtered.slice(start, start + this.productPageSize);
+  }
+
+  getProductPageStart(): number {
+    const total = this.getFilteredProducts().length;
+    if (total === 0) return 0;
+    return (this.getSafeProductPage() - 1) * this.productPageSize + 1;
+  }
+
+  getProductPageEnd(): number {
+    const total = this.getFilteredProducts().length;
+    return Math.min(this.getSafeProductPage() * this.productPageSize, total);
   }
 
   getFilteredProducts(): ProductResponse[] {
     let result = [...this.products];
+
     if (this.filterGameId) {
       result = result.filter(p => p.game && p.game.id === this.filterGameId);
     }
@@ -2106,6 +3173,72 @@ export class AdminComponent implements OnInit {
         p.game.name.toLowerCase().includes(kw)
       );
     }
+    if (this.prodColFilter.sku.trim()) {
+      const skuKw = this.prodColFilter.sku.toLowerCase().trim();
+      result = result.filter(p => p.sku.toLowerCase().includes(skuKw));
+    }
+    if (this.prodColFilter.name.trim()) {
+      const nameKw = this.prodColFilter.name.toLowerCase().trim();
+      result = result.filter(p =>
+        p.name.toLowerCase().includes(nameKw) ||
+        (p.serverName || '').toLowerCase().includes(nameKw) ||
+        (p.region || '').toLowerCase().includes(nameKw)
+      );
+    }
+    if (this.prodColFilter.categoryId) {
+      result = result.filter(p => p.category && p.category.id === this.prodColFilter.categoryId);
+    }
+    if (this.prodColFilter.priceRange !== 'ALL') {
+      result = result.filter(p => {
+        const eff = p.salePrice || p.price;
+        if (this.prodColFilter.priceRange === 'UNDER_200K') return eff < 200000;
+        if (this.prodColFilter.priceRange === '200K_1M') return eff >= 200000 && eff <= 1000000;
+        return eff > 1000000;
+      });
+    }
+    if (this.prodColFilter.stock !== 'ALL') {
+      result = result.filter(p => {
+        const s = this.getAvailableStock(p.id);
+        if (this.prodColFilter.stock === 'IN_STOCK') return s > 0;
+        if (this.prodColFilter.stock === 'LOW_STOCK') return s <= 5;
+        return s === 0;
+      });
+    }
+    if (this.prodColFilter.status !== 'ALL') {
+      result = result.filter(p => p.status === this.prodColFilter.status);
+    }
+
+    if (this.productSortCol) {
+      const dir = this.productSortDir === 'asc' ? 1 : -1;
+      result.sort((a, b) => {
+        let cmp = 0;
+        switch (this.productSortCol) {
+          case 'sku':
+            cmp = a.sku.localeCompare(b.sku, 'vi');
+            break;
+          case 'name':
+            cmp = a.name.localeCompare(b.name, 'vi');
+            break;
+          case 'game':
+            cmp = (a.game?.name || '').localeCompare(b.game?.name || '', 'vi');
+            break;
+          case 'category':
+            cmp = (a.category?.name || '').localeCompare(b.category?.name || '', 'vi');
+            break;
+          case 'price':
+            cmp = (a.salePrice || a.price) - (b.salePrice || b.price);
+            break;
+          case 'stock':
+            cmp = this.getAvailableStock(a.id) - this.getAvailableStock(b.id);
+            break;
+          case 'status':
+            cmp = a.status.localeCompare(b.status, 'vi');
+            break;
+        }
+        return cmp * dir;
+      });
+    }
+
     return result;
   }
 

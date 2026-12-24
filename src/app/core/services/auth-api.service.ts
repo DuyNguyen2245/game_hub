@@ -6,10 +6,13 @@ import { API_CONFIG } from '../config/api.config';
 import { ApiResponse, PageResponse } from '../models/api.model';
 import {
   AdminUserResponse,
+  ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
   RegisterRequest,
-  RegisterResponse
+  RegisterResponse,
+  UpdateProfileRequest,
+  UserProfileResponse
 } from '../models/auth.model';
 
 @Injectable({
@@ -116,6 +119,72 @@ export class AuthApiService {
   isStaff(): boolean {
     const user = this.currentUserSubject.value;
     return !!(user?.roles?.includes('STAFF') || user?.roles?.includes('ADMIN'));
+  }
+
+  // ── Current User Profile (/api/users/me) ───────────────────────────────────
+
+  getMyProfile(): Observable<ApiResponse<UserProfileResponse>> {
+    return this.http.get<ApiResponse<UserProfileResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.profile}`
+    ).pipe(
+      map(res => {
+        if (!res.success || !res.data) {
+          throw new Error(res.message || 'Không thể tải thông tin cá nhân.');
+        }
+        this.syncSessionFromProfile(res.data);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể tải thông tin cá nhân.'))
+    );
+  }
+
+  updateMyProfile(req: UpdateProfileRequest): Observable<ApiResponse<UserProfileResponse>> {
+    return this.http.put<ApiResponse<UserProfileResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.profile}`,
+      {
+        fullName: req.fullName.trim(),
+        phone: req.phone?.trim() || '',
+        avatarUrl: req.avatarUrl?.trim() || ''
+      }
+    ).pipe(
+      map(res => {
+        if (!res.success || !res.data) {
+          throw new Error(res.message || 'Cập nhật thông tin thất bại.');
+        }
+        this.syncSessionFromProfile(res.data);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể cập nhật thông tin cá nhân.'))
+    );
+  }
+
+  changeMyPassword(req: ChangePasswordRequest): Observable<ApiResponse<void>> {
+    return this.http.patch<ApiResponse<void>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.profile}/password`,
+      req
+    ).pipe(
+      map(res => {
+        if (!res.success) {
+          throw new Error(res.message || 'Đổi mật khẩu thất bại.');
+        }
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể đổi mật khẩu.'))
+    );
+  }
+
+  private syncSessionFromProfile(profile: UserProfileResponse): void {
+    const current = this.currentUserSubject.value;
+    if (!current) return;
+    this.setCurrentUser({
+      ...current,
+      fullName: profile.fullName,
+      email: profile.email,
+      phone: profile.phone || undefined,
+      avatarUrl: profile.avatarUrl || undefined,
+      roles: profile.roles || current.roles,
+      status: profile.userStatus
+    });
   }
 
   // ── Admin User Management (/api/admin/users) ───────────────────────────────

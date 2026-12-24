@@ -2,6 +2,8 @@ export interface ProductGameSummary {
   id: number;
   name: string;
   slug: string;
+  publisher?: string;
+  description?: string;
   coverUrl?: string;
 }
 
@@ -9,6 +11,23 @@ export interface ProductCategorySummary {
   id: number;
   name: string;
   slug: string;
+  description?: string;
+}
+
+export interface ProductResourceItem {
+  id?: number;
+  key: string;
+  label: string;
+  value: string;
+  numericValue?: number | null;
+  sortOrder?: number;
+}
+
+export interface ProductImageItem {
+  id?: number;
+  imageUrl: string;
+  isPrimary: boolean;
+  sortOrder: number;
 }
 
 export interface ProductResponse {
@@ -21,12 +40,19 @@ export interface ProductResponse {
   region?: string;
   serverName?: string;
   description?: string;
+  attributes?: Record<string, unknown>;
   price: number;
   salePrice?: number;
   status: 'DRAFT' | 'ACTIVE' | 'HIDDEN';
   game: ProductGameSummary;
   category: ProductCategorySummary;
+  resources?: ProductResourceItem[];
+  images?: ProductImageItem[];
+  averageRating?: number | null;
+  reviewCount?: number;
+  favoriteCount?: number;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface ProductRequest {

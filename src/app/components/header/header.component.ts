@@ -79,7 +79,8 @@ import { AuthApiService } from '../../core/services/auth-api.service';
             <!-- If LOGGED IN -->
             <div *ngIf="authService.currentUser$ | async as user" class="user-menu-wrapper">
               <div class="user-pill" (click)="showUserDropdown = !showUserDropdown">
-                <div class="user-avatar">{{ getInitials(user.fullName) }}</div>
+                <img *ngIf="user.avatarUrl" [src]="user.avatarUrl" [alt]="user.fullName" class="user-avatar-img" (error)="user.avatarUrl = undefined" />
+                <div *ngIf="!user.avatarUrl" class="user-avatar">{{ getInitials(user.fullName) }}</div>
                 <div class="user-info">
                   <span class="user-name">{{ user.fullName }}</span>
                   <span class="user-wallet">{{ user.roles[0] || 'CUSTOMER' }}</span>
@@ -96,6 +97,9 @@ import { AuthApiService } from '../../core/services/auth-api.service';
                     Vai trò: <strong>{{ user.roles.join(', ') }}</strong>
                   </div>
                 </div>
+                <a href="javascript:void(0)" class="dropdown-item" (click)="goToProfile()">
+                  👤 Thông tin cá nhân
+                </a>
                 <a href="javascript:void(0)" class="dropdown-item" (click)="openOrders.emit()">
                   📦 Lịch sử đơn & Kho acc
                 </a>
@@ -169,6 +173,9 @@ import { AuthApiService } from '../../core/services/auth-api.service';
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openCart.emit(); closeMobileMenu()">
             <span>🛒</span> Giỏ hàng
+          </a>
+          <a *ngIf="authService.currentUser$ | async" href="javascript:void(0)" class="drawer-link" (click)="goToProfile(); closeMobileMenu()">
+            <span>👤</span> Thông tin cá nhân
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openOrders.emit(); closeMobileMenu()">
             <span>📦</span> Lịch sử đơn hàng
@@ -371,6 +378,14 @@ import { AuthApiService } from '../../core/services/auth-api.service';
       display: flex;
       flex-direction: column;
       line-height: 1.2;
+    }
+    .user-avatar-img {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--wg-blue-border);
+      background: var(--wg-blue-surface);
     }
     .user-name {
       font-size: 12px;
@@ -641,6 +656,10 @@ export class HeaderComponent {
     public authService: AuthApiService,
     private router: Router
   ) {}
+
+  goToProfile(): void {
+    this.router.navigate(['/profile']);
+  }
 
   goToAdmin(): void {
     this.router.navigate(['/admin']);
