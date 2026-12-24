@@ -5,7 +5,11 @@ import { catchError, map } from 'rxjs/operators';
 import { API_CONFIG } from '../config/api.config';
 import { ApiResponse, PageResponse } from '../models/api.model';
 import {
+  AdminCreateUserRequest,
+  AdminUpdateUserRequest,
   AdminUserResponse,
+  AdminWalletAdjustRequest,
+  AdminWalletTransactionResponse,
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -235,6 +239,73 @@ export class AuthApiService {
         return res;
       }),
       catchError(err => this.handleHttpError(err, 'Không thể cập nhật vai trò người dùng.'))
+    );
+  }
+
+  createAdminUser(req: AdminCreateUserRequest): Observable<ApiResponse<AdminUserResponse>> {
+    return this.http.post<ApiResponse<AdminUserResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminUsers}`,
+      req
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể tạo tài khoản mới.'))
+    );
+  }
+
+  updateAdminUser(userId: number, req: AdminUpdateUserRequest): Observable<ApiResponse<AdminUserResponse>> {
+    return this.http.put<ApiResponse<AdminUserResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminUsers}/${userId}`,
+      req
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể cập nhật tài khoản.'))
+    );
+  }
+
+  deleteAdminUser(userId: number): Observable<ApiResponse<void>> {
+    return this.http.delete<ApiResponse<void>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminUsers}/${userId}`
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể xóa tài khoản.'))
+    );
+  }
+
+  adjustAdminUserWallet(userId: number, req: AdminWalletAdjustRequest): Observable<ApiResponse<AdminUserResponse>> {
+    return this.http.post<ApiResponse<AdminUserResponse>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminUsers}/${userId}/wallet`,
+      req
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể điều chỉnh số dư ví.'))
+    );
+  }
+
+  getAdminUserWalletTransactions(userId: number, page = 0, size = 15): Observable<ApiResponse<PageResponse<AdminWalletTransactionResponse>>> {
+    const params = new HttpParams()
+      .set('page', page.toString())
+      .set('size', size.toString());
+    return this.http.get<ApiResponse<PageResponse<AdminWalletTransactionResponse>>>(
+      `${API_CONFIG.baseUrl}${API_CONFIG.endpoints.adminUsers}/${userId}/wallet/transactions`,
+      { params }
+    ).pipe(
+      map(res => {
+        if (!res.success) throw new Error(res.message);
+        return res;
+      }),
+      catchError(err => this.handleHttpError(err, 'Không thể tải lịch sử biến động ví.'))
     );
   }
 

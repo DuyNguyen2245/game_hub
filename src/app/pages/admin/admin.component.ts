@@ -9,15 +9,16 @@ import { GameApiService } from '../../core/services/game-api.service';
 import { CategoryApiService } from '../../core/services/category-api.service';
 import { OrderService } from '../../core/services/order.service';
 import { CouponApiService } from '../../core/services/coupon-api.service';
+import { TicketApiService, TicketResponse } from '../../core/services/ticket-api.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { InventoryResponse, ProductResourceItem, ProductResponse, StockResponse } from '../../core/models/product.model';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
 import { CouponRequest, CouponResponse, OrderResponse } from '../../core/models/order.model';
-import { AdminUserResponse } from '../../core/models/auth.model';
+import { AdminUserResponse, AdminWalletTransactionResponse } from '../../core/models/auth.model';
 import { parseSecretFields } from '../../core/utils/secret-parser.util';
 
-type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'COUPONS' | 'ORDERS' | 'USERS' | 'STOCK' | 'SETTINGS';
+type AdminTab = 'DASHBOARD' | 'PRODUCTS' | 'GAMES' | 'CATEGORIES' | 'COUPONS' | 'ORDERS' | 'USERS' | 'STOCK' | 'TICKETS' | 'SETTINGS';
 type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
 
 @Component({
@@ -128,6 +129,16 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
             (click)="activeTab = 'STOCK'; sidebarOpen = false">
             <span class="icon">📈</span>
             <span>Tồn kho (vw_product_stock)</span>
+          </button>
+
+          <button 
+            type="button" 
+            class="nav-btn" 
+            [class.active]="activeTab === 'TICKETS'" 
+            (click)="activeTab = 'TICKETS'; sidebarOpen = false">
+            <span class="icon">💬</span>
+            <span>Phiếu hỗ trợ</span>
+            <span class="badge-count">{{ getOpenTicketCount() }}</span>
           </button>
 
           <button 
@@ -1324,8 +1335,216 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
           <!-- 6. USERS & ROLES TAB (FR-014) -->
           <div *ngIf="activeTab === 'USERS'" class="view-users">
             <div class="action-bar">
-              <h3>Quản lý người dùng & Phân quyền tài khoản (FR-014)</h3>
+              <div>
+                <h3 style="margin: 0;">Quản lý người dùng, Phân quyền & Ví nội bộ</h3>
+                <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                  Thêm/sửa/xóa tài khoản, cấp quyền và cộng/trừ/đặt số dư ví cho từng người dùng.
+                </div>
+              </div>
+              <button type="button" class="btn-pill btn-pill-primary" (click)="openUserCreateModal()">
+                + Thêm tài khoản mới
+              </button>
             </div>
+
+            <!-- User Create / Edit Modal -->
+            <div *ngIf="showUserModal" class="modal-backdrop-custom">
+              <div class="modal-card-custom">
+                <div class="modal-header-custom">
+                  <h3>{{ editingUserId ? 'Chỉnh sửa tài khoản #' + editingUserId : 'Tạo tài khoản mới' }}</h3>
+                  <button class="btn-close-custom" (click)="showUserModal = false">✕</button>
+                </div>
+                <div class="modal-body-custom">
+                  <div class="form-grid">
+                    <div class="form-field full">
+                      <label>Họ và tên *</label>
+                      <input type="text" [(ngModel)]="userForm.fullName" placeholder="VD: Nguyễn Văn A" />
+                    </div>
+                    <div class="form-field">
+                      <label>Email đăng nhập *</label>
+                      <input type="email" [(ngModel)]="userForm.email" placeholder="user@example.com" />
+                    </div>
+                    <div class="form-field">
+                      <label>Số điện thoại</label>
+                      <input type="text" [(ngModel)]="userForm.phone" placeholder="09xxxxxxxx" />
+                    </div>
+                    <div class="form-field">
+                      <label>{{ editingUserId ? 'Đặt lại mật khẩu mới (tùy chọn)' : 'Mật khẩu *' }}</label>
+                      <input
+                        type="password"
+                        [(ngModel)]="userForm.password"
+                        [placeholder]="editingUserId ? 'Bỏ trống nếu giữ nguyên mật khẩu cũ' : 'Tối thiểu 6 ký tự...'" />
+                    </div>
+                    <div class="form-field">
+                      <label>Trạng thái tài khoản</label>
+                      <select [(ngModel)]="userForm.userStatus">
+                        <option value="ACTIVE">ACTIVE (Đang hoạt động)</option>
+                        <option value="LOCKED">LOCKED (Đã khóa)</option>
+                        <option value="PENDING_VERIFICATION">PENDING_VERIFICATION (Chờ xác minh)</option>
+                      </select>
+                    </div>
+                    <div class="form-field full" *ngIf="!editingUserId">
+                      <label>Số dư ví ban đầu (VNĐ)</label>
+                      <input type="number" min="0" step="10000" [(ngModel)]="userForm.initialBalance" placeholder="0" />
+                    </div>
+                    <div class="form-field full">
+                      <label>Vai trò (Chọn ít nhất 1)</label>
+                      <div class="role-checkbox-row">
+                        <label class="role-chk" [class.checked]="userForm.roles.includes('CUSTOMER')">
+                          <input
+                            type="checkbox"
+                            [checked]="userForm.roles.includes('CUSTOMER')"
+                            (change)="toggleUserFormRole('CUSTOMER')" />
+                          <span>CUSTOMER (Khách hàng)</span>
+                        </label>
+                        <label class="role-chk" [class.checked]="userForm.roles.includes('STAFF')">
+                          <input
+                            type="checkbox"
+                            [checked]="userForm.roles.includes('STAFF')"
+                            (change)="toggleUserFormRole('STAFF')" />
+                          <span>STAFF (Nhân viên)</span>
+                        </label>
+                        <label class="role-chk" [class.checked]="userForm.roles.includes('ADMIN')">
+                          <input
+                            type="checkbox"
+                            [checked]="userForm.roles.includes('ADMIN')"
+                            (change)="toggleUserFormRole('ADMIN')" />
+                          <span>ADMIN (Quản trị viên)</span>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer-custom">
+                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="showUserModal = false">Hủy</button>
+                  <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" [disabled]="savingUser" (click)="saveUser()">
+                    {{ savingUser ? 'Đang lưu...' : (editingUserId ? '💾 Lưu thay đổi' : '+ Tạo tài khoản') }}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Wallet Balance Manager Modal -->
+            <div *ngIf="showWalletModal && selectedUserForWallet" class="modal-backdrop-custom">
+              <div class="modal-card-custom" style="max-width: 680px; width: 95%;">
+                <div class="modal-header-custom">
+                  <div>
+                    <h3 style="margin: 0;">💰 Quản lý số dư ví — {{ selectedUserForWallet.fullName }}</h3>
+                    <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                      ID #{{ selectedUserForWallet.userId }} · {{ selectedUserForWallet.email }}
+                    </div>
+                  </div>
+                  <button class="btn-close-custom" (click)="closeWalletModal()">✕</button>
+                </div>
+                <div class="modal-body-custom">
+                  <div class="wallet-hero-box">
+                    <div>
+                      <div class="wh-lbl">Số dư ví hiện tại</div>
+                      <div class="wh-val">{{ (selectedUserForWallet.walletBalance || 0) | number:'1.0-0' }}đ</div>
+                    </div>
+                    <div class="wh-preview" *ngIf="walletAdjustForm.amount > 0 || walletAdjustForm.mode === 'SET'">
+                      <div class="wh-lbl">Số dư sau điều chỉnh</div>
+                      <div class="wh-val next" [class.neg]="getPreviewWalletBalance() < 0">
+                        {{ getPreviewWalletBalance() | number:'1.0-0' }}đ
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="wallet-mode-tabs">
+                    <button
+                      type="button"
+                      class="wmode-btn"
+                      [class.active]="walletAdjustForm.mode === 'ADD'"
+                      (click)="walletAdjustForm.mode = 'ADD'">
+                      ➕ Cộng tiền
+                    </button>
+                    <button
+                      type="button"
+                      class="wmode-btn warn"
+                      [class.active]="walletAdjustForm.mode === 'SUBTRACT'"
+                      (click)="walletAdjustForm.mode = 'SUBTRACT'">
+                      ➖ Trừ tiền
+                    </button>
+                    <button
+                      type="button"
+                      class="wmode-btn info"
+                      [class.active]="walletAdjustForm.mode === 'SET'"
+                      (click)="walletAdjustForm.mode = 'SET'">
+                      🎯 Đặt số dư mới
+                    </button>
+                  </div>
+
+                  <div class="form-grid" style="margin-top: 12px;">
+                    <div class="form-field full">
+                      <label>
+                        {{ walletAdjustForm.mode === 'ADD'
+                          ? 'Số tiền cộng thêm (VNĐ) *'
+                          : walletAdjustForm.mode === 'SUBTRACT'
+                            ? 'Số tiền trừ đi (VNĐ) *'
+                            : 'Số dư ví mới mong muốn (VNĐ) *' }}
+                      </label>
+                      <input type="number" min="0" step="10000" [(ngModel)]="walletAdjustForm.amount" placeholder="Nhập số tiền..." />
+                      <div class="quick-amt-chips">
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(50000)">50k</button>
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(100000)">100k</button>
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(200000)">200k</button>
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(500000)">500k</button>
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(1000000)">1 triệu</button>
+                        <button type="button" class="action-btn" (click)="setQuickWalletAmount(5000000)">5 triệu</button>
+                      </div>
+                    </div>
+                    <div class="form-field full">
+                      <label>Lý do / Ghi chú giao dịch</label>
+                      <input
+                        type="text"
+                        [(ngModel)]="walletAdjustForm.note"
+                        placeholder="VD: Nạp thủ công, thưởng sự kiện, hoàn tiền đơn hàng..." />
+                    </div>
+                  </div>
+
+                  <div style="display: flex; justify-content: flex-end; margin-top: 12px; margin-bottom: 18px;">
+                    <button
+                      type="button"
+                      class="btn-pill btn-pill-primary btn-pill-sm"
+                      [disabled]="savingWallet"
+                      (click)="submitWalletAdjust()">
+                      {{ savingWallet ? 'Đang cập nhật...' : '💾 Xác nhận điều chỉnh số dư' }}
+                    </button>
+                  </div>
+
+                  <div class="wallet-tx-section">
+                    <div class="wtx-head">
+                      <strong>📜 Lịch sử biến động ví gần nhất</strong>
+                      <button type="button" class="action-btn" (click)="loadUserWalletTxs(selectedUserForWallet.userId)">🔄 Tải lại</button>
+                    </div>
+                    <div *ngIf="loadingWalletTxs" class="empty-hint">Đang tải lịch sử giao dịch...</div>
+                    <div *ngIf="!loadingWalletTxs && userWalletTxs.length === 0" class="resource-empty">
+                      Tài khoản này chưa có giao dịch ví nào.
+                    </div>
+                    <div *ngFor="let tx of userWalletTxs" class="wtx-row">
+                      <div class="wtx-left">
+                        <div class="wtx-top">
+                          <span class="badge-pill" [class.badge-stock]="tx.direction === 'CREDIT'" [class.badge-hot]="tx.direction === 'DEBIT'">
+                            {{ tx.transactionType }}
+                          </span>
+                          <span class="wtx-date">{{ tx.createdAt | date:'HH:mm dd/MM/yyyy' }}</span>
+                        </div>
+                        <div class="wtx-desc">{{ tx.description || '(Không có ghi chú)' }}</div>
+                      </div>
+                      <div class="wtx-right">
+                        <div class="wtx-amt" [class.credit]="tx.direction === 'CREDIT'" [class.debit]="tx.direction === 'DEBIT'">
+                          {{ tx.direction === 'CREDIT' ? '+' : '-' }}{{ tx.amount | number:'1.0-0' }}đ
+                        </div>
+                        <div class="wtx-after">Sau GD: {{ tx.balanceAfter | number:'1.0-0' }}đ</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer-custom">
+                  <button type="button" class="btn-pill btn-pill-secondary btn-pill-sm" (click)="closeWalletModal()">Đóng</button>
+                </div>
+              </div>
+            </div>
+
             <div class="data-table-container">
               <table class="data-table">
                 <thead>
@@ -1350,6 +1569,11 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                         <span>Số điện thoại</span><span class="sort-arrow">{{ getTableSortIcon('users', 'phone') }}</span>
                       </button>
                     </th>
+                    <th [attr.aria-sort]="getTableAriaSort('users', 'walletBalance')">
+                      <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'walletBalance'" (click)="toggleTableSort('users', 'walletBalance')">
+                        <span>Số dư ví</span><span class="sort-arrow">{{ getTableSortIcon('users', 'walletBalance') }}</span>
+                      </button>
+                    </th>
                     <th [attr.aria-sort]="getTableAriaSort('users', 'roles')">
                       <button type="button" class="th-sort-btn" [class.active]="tableSort.users.col === 'roles'" (click)="toggleTableSort('users', 'roles')">
                         <span>Vai trò (Roles)</span><span class="sort-arrow">{{ getTableSortIcon('users', 'roles') }}</span>
@@ -1360,13 +1584,20 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                         <span>Trạng thái</span><span class="sort-arrow">{{ getTableSortIcon('users', 'userStatus') }}</span>
                       </button>
                     </th>
-                    <th>Thao tác phân quyền</th>
+                    <th>Thao tác</th>
                   </tr>
                   <tr class="filter-row">
                     <td><input type="text" [(ngModel)]="userColFilter.id" (ngModelChange)="tablePage.users = 1" placeholder="ID..." class="col-filter-input" aria-label="Lọc theo ID người dùng" /></td>
                     <td><input type="text" [(ngModel)]="userColFilter.fullName" (ngModelChange)="tablePage.users = 1" placeholder="Lọc họ tên..." class="col-filter-input" aria-label="Lọc theo họ tên" /></td>
                     <td><input type="text" [(ngModel)]="userColFilter.email" (ngModelChange)="tablePage.users = 1" placeholder="Lọc email..." class="col-filter-input" aria-label="Lọc theo email" /></td>
                     <td><input type="text" [(ngModel)]="userColFilter.phone" (ngModelChange)="tablePage.users = 1" placeholder="Lọc SĐT..." class="col-filter-input" aria-label="Lọc theo số điện thoại" /></td>
+                    <td>
+                      <select [(ngModel)]="userColFilter.wallet" (ngModelChange)="tablePage.users = 1" class="col-filter-select" aria-label="Lọc theo số dư ví">
+                        <option value="ALL">Tất cả</option>
+                        <option value="HAS_BALANCE">Có số dư (&gt; 0)</option>
+                        <option value="ZERO">Số dư = 0</option>
+                      </select>
+                    </td>
                     <td>
                       <select [(ngModel)]="userColFilter.role" (ngModelChange)="tablePage.users = 1" class="col-filter-select" aria-label="Lọc theo vai trò">
                         <option value="ALL">Tất cả</option>
@@ -1395,6 +1626,9 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                     <td>{{ u.email }}</td>
                     <td>{{ u.phone || 'Chưa cung cấp' }}</td>
                     <td>
+                      <strong class="text-blue">{{ (u.walletBalance || 0) | number:'1.0-0' }}đ</strong>
+                    </td>
+                    <td>
                       <span *ngFor="let r of u.roles" class="role-badge" [class.admin]="r === 'ADMIN'">
                         {{ r }}
                       </span>
@@ -1405,31 +1639,28 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                       </span>
                     </td>
                     <td>
-                      <div class="user-actions">
-                        <button 
-                          type="button" 
-                          class="action-btn"
-                          (click)="toggleRole(u, 'ADMIN')">
-                          {{ u.roles.includes('ADMIN') ? '- Bỏ ADMIN' : '+ Gán ADMIN' }}
+                      <div class="user-actions" style="flex-wrap: wrap;">
+                        <button type="button" class="action-btn edit" (click)="openWalletModal(u)">
+                          💰 Ví
                         </button>
-                        <button 
-                          type="button" 
-                          class="action-btn"
-                          (click)="toggleRole(u, 'STAFF')">
-                          {{ u.roles.includes('STAFF') ? '- Bỏ STAFF' : '+ Gán STAFF' }}
+                        <button type="button" class="action-btn" (click)="editUser(u)">
+                          ✏️ Sửa
                         </button>
-                        <button 
-                          type="button" 
-                          class="action-btn" 
-                          [class.delete]="u.userStatus === 'ACTIVE'"
+                        <button
+                          type="button"
+                          class="action-btn"
+                          [class.warn]="u.userStatus === 'ACTIVE'"
                           (click)="toggleStatus(u)">
-                          {{ u.userStatus === 'ACTIVE' ? 'Khóa TK' : 'Mở Khóa' }}
+                          {{ u.userStatus === 'ACTIVE' ? 'Khóa' : 'Mở' }}
+                        </button>
+                        <button type="button" class="action-btn delete" (click)="deleteUser(u)">
+                          Xóa
                         </button>
                       </div>
                     </td>
                   </tr>
                   <tr *ngIf="getFilteredUsers().length === 0">
-                    <td colspan="7" class="empty-hint">Không tìm thấy người dùng phù hợp với điều kiện lọc.</td>
+                    <td colspan="8" class="empty-hint">Không tìm thấy người dùng phù hợp với điều kiện lọc.</td>
                   </tr>
                 </tbody>
               </table>
@@ -1715,6 +1946,104 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                   </tr>
                   <tr *ngIf="coupons.length === 0">
                     <td colspan="7" class="empty-hint">Chưa có mã giảm giá nào trong database. Bấm "+ Tạo mã giảm giá mới" để thêm!</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 7C. SUPPORT TICKETS TAB -->
+          <div *ngIf="activeTab === 'TICKETS'" class="view-tickets">
+            <div class="action-bar">
+              <div>
+                <h3 style="margin: 0;">Danh sách phiếu hỗ trợ & Thông tin liên hệ khách hàng</h3>
+                <div style="font-size: 12px; color: var(--wg-ink-3); margin-top: 2px;">
+                  Khách hàng gửi SĐT / Zalo / Facebook và vấn đề cần hỗ trợ — Admin xem và chủ động liên hệ lại rồi đánh dấu trạng thái.
+                </div>
+              </div>
+              <div class="search-filter-group">
+                <select [(ngModel)]="ticketFilterStatus" class="select-filter">
+                  <option value="ALL">-- Tất cả trạng thái --</option>
+                  <option value="OPEN">Chờ liên hệ (OPEN)</option>
+                  <option value="IN_PROGRESS">Đang xử lý (IN_PROGRESS)</option>
+                  <option value="RESOLVED">Đã liên hệ / Xong (RESOLVED)</option>
+                  <option value="CLOSED">Đã đóng (CLOSED)</option>
+                </select>
+                <button type="button" class="btn-pill btn-pill-outline btn-pill-sm" (click)="refreshAllData()">
+                  🔄 Tải lại
+                </button>
+              </div>
+            </div>
+
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Mã phiếu</th>
+                    <th>Thời gian</th>
+                    <th>Khách hàng</th>
+                    <th>Vấn đề cần hỗ trợ</th>
+                    <th>Thông tin liên hệ & Nội dung</th>
+                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let tk of getFilteredTickets()">
+                    <td><code>{{ tk.ticketCode }}</code></td>
+                    <td style="white-space: nowrap;">{{ tk.createdAt | date:'HH:mm dd/MM/yyyy' }}</td>
+                    <td>
+                      <strong>{{ tk.userFullName || 'Khách hàng' }}</strong>
+                      <div style="font-size: 11.5px; color: var(--wg-ink-3);">{{ tk.userEmail }}</div>
+                      <div *ngIf="tk.userPhone" style="font-size: 11.5px; color: var(--wg-blue);">📱 {{ tk.userPhone }}</div>
+                    </td>
+                    <td><strong>{{ tk.subject }}</strong></td>
+                    <td style="max-width: 320px;">
+                      <div *ngIf="tk.messages?.length" style="white-space: pre-line; font-size: 12.5px; color: var(--wg-ink-2); background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--wg-border);">
+                        {{ tk.messages![0].messageContent }}
+                      </div>
+                      <div *ngIf="tk.messages && tk.messages.length > 1" style="margin-top: 6px; font-size: 11.5px; color: var(--wg-blue);">
+                        💬 Ghi chú Admin: {{ tk.messages![tk.messages!.length - 1].messageContent }}
+                      </div>
+                    </td>
+                    <td>
+                      <select
+                        [ngModel]="tk.ticketStatus"
+                        (ngModelChange)="changeTicketStatus(tk, $event)"
+                        class="select-status-sm">
+                        <option value="OPEN">Chờ liên hệ (OPEN)</option>
+                        <option value="IN_PROGRESS">Đang xử lý</option>
+                        <option value="RESOLVED">Đã liên hệ / Xong</option>
+                        <option value="CLOSED">Đã đóng</option>
+                      </select>
+                    </td>
+                    <td>
+                      <div class="user-actions" style="flex-wrap: wrap;">
+                        <button
+                          *ngIf="tk.messages?.length"
+                          type="button"
+                          class="action-btn"
+                          (click)="copyText(tk.messages![0].messageContent)">
+                          📋 Copy
+                        </button>
+                        <button
+                          *ngIf="tk.ticketStatus !== 'RESOLVED'"
+                          type="button"
+                          class="action-btn edit"
+                          (click)="changeTicketStatus(tk, 'RESOLVED')">
+                          ✓ Đã liên hệ
+                        </button>
+                        <button
+                          type="button"
+                          class="action-btn"
+                          (click)="addAdminTicketNote(tk)">
+                          ✏️ Ghi chú
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                  <tr *ngIf="getFilteredTickets().length === 0">
+                    <td colspan="7" class="empty-hint">Chưa có phiếu hỗ trợ nào trong mục này.</td>
                   </tr>
                 </tbody>
               </table>
@@ -2603,6 +2932,150 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
       }
     }
 
+    /* USER ROLE CHECKBOXES & WALLET MODAL */
+    .role-checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .role-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--wg-border-input);
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .role-chk.checked {
+      background: var(--wg-blue-soft);
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .wallet-hero-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .wh-lbl {
+      font-size: 11.5px;
+      color: var(--wg-ink-3);
+      font-weight: 600;
+    }
+    .wh-val {
+      font-family: var(--wg-font-display);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--wg-blue);
+    }
+    .wh-val.next {
+      color: #16a34a;
+    }
+    .wh-val.neg {
+      color: #dc2626;
+    }
+    .wh-preview {
+      text-align: right;
+    }
+    .wallet-mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .wmode-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--wg-border-input);
+      background: #ffffff;
+      color: var(--wg-ink-2);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .wmode-btn.active {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+    .wmode-btn.warn.active {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .wmode-btn.info.active {
+      background: var(--wg-blue);
+      border-color: var(--wg-blue);
+      color: #ffffff;
+    }
+    .quick-amt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .wallet-tx-section {
+      border-top: 1px solid var(--wg-border);
+      padding-top: 14px;
+    }
+    .wtx-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .wtx-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--wg-border);
+      border-radius: 8px;
+      background: #f8fafc;
+      margin-bottom: 6px;
+    }
+    .wtx-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .wtx-date {
+      font-size: 11px;
+      color: var(--wg-ink-3);
+    }
+    .wtx-desc {
+      font-size: 12px;
+      color: var(--wg-ink-2);
+    }
+    .wtx-right {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .wtx-amt {
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .wtx-amt.credit { color: #16a34a; }
+    .wtx-amt.debit { color: #dc2626; }
+    .wtx-after {
+      font-size: 11px;
+      color: var(--wg-ink-3);
+    }
+
     @media (max-width: 768px) {
       .admin-sidebar {
         position: fixed;
@@ -2981,6 +3454,150 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
       text-overflow: ellipsis;
     }
 
+    /* USER ROLE CHECKBOXES & WALLET MODAL */
+    .role-checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .role-chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--wg-border-input);
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .role-chk.checked {
+      background: var(--wg-blue-soft);
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .wallet-hero-box {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .wh-lbl {
+      font-size: 11.5px;
+      color: var(--wg-ink-3);
+      font-weight: 600;
+    }
+    .wh-val {
+      font-family: var(--wg-font-display);
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--wg-blue);
+    }
+    .wh-val.next {
+      color: #16a34a;
+    }
+    .wh-val.neg {
+      color: #dc2626;
+    }
+    .wh-preview {
+      text-align: right;
+    }
+    .wallet-mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .wmode-btn {
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--wg-border-input);
+      background: #ffffff;
+      color: var(--wg-ink-2);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .wmode-btn.active {
+      background: #16a34a;
+      border-color: #16a34a;
+      color: #ffffff;
+    }
+    .wmode-btn.warn.active {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+    }
+    .wmode-btn.info.active {
+      background: var(--wg-blue);
+      border-color: var(--wg-blue);
+      color: #ffffff;
+    }
+    .quick-amt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .wallet-tx-section {
+      border-top: 1px solid var(--wg-border);
+      padding-top: 14px;
+    }
+    .wtx-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .wtx-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border: 1px solid var(--wg-border);
+      border-radius: 8px;
+      background: #f8fafc;
+      margin-bottom: 6px;
+    }
+    .wtx-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 2px;
+    }
+    .wtx-date {
+      font-size: 11px;
+      color: var(--wg-ink-3);
+    }
+    .wtx-desc {
+      font-size: 12px;
+      color: var(--wg-ink-2);
+    }
+    .wtx-right {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .wtx-amt {
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .wtx-amt.credit { color: #16a34a; }
+    .wtx-amt.debit { color: #dc2626; }
+    .wtx-after {
+      font-size: 11px;
+      color: var(--wg-ink-3);
+    }
+
     @media (max-width: 768px) {
       .settings-grid { grid-template-columns: 1fr; }
       .resource-row { grid-template-columns: 1fr; }
@@ -2993,7 +3610,7 @@ export class AdminComponent implements OnInit {
   activeTab: AdminTab = 'DASHBOARD';
   sidebarOpen = false;
   backendOnline = false;
-  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=600&auto=format&fit=crop&q=80';
+  defaultCover = '/images/games/wuthering-waves.png';
 
   products: ProductResponse[] = [];
   games: GameResponse[] = [];
@@ -3001,6 +3618,8 @@ export class AdminComponent implements OnInit {
   coupons: CouponResponse[] = [];
   orders: OrderResponse[] = [];
   users: AdminUserResponse[] = [];
+  tickets: TicketResponse[] = [];
+  ticketFilterStatus = 'ALL';
   stockMap: Record<number, StockResponse> = {};
 
   // Filter, Sort & Pagination (Products Table)
@@ -3059,8 +3678,34 @@ export class AdminComponent implements OnInit {
     fullName: '',
     email: '',
     phone: '',
+    wallet: 'ALL' as 'ALL' | 'HAS_BALANCE' | 'ZERO',
     role: 'ALL' as 'ALL' | 'ADMIN' | 'STAFF' | 'CUSTOMER',
     status: 'ALL' as 'ALL' | 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION'
+  };
+
+  // User Create/Edit & Wallet Manager Modals
+  showUserModal = false;
+  editingUserId: number | null = null;
+  savingUser = false;
+  userForm = {
+    fullName: '',
+    email: '',
+    phone: '',
+    password: '',
+    userStatus: 'ACTIVE' as 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION',
+    roles: ['CUSTOMER'] as string[],
+    initialBalance: 0
+  };
+
+  showWalletModal = false;
+  selectedUserForWallet: AdminUserResponse | null = null;
+  savingWallet = false;
+  loadingWalletTxs = false;
+  userWalletTxs: AdminWalletTransactionResponse[] = [];
+  walletAdjustForm = {
+    mode: 'ADD' as 'ADD' | 'SUBTRACT' | 'SET',
+    amount: 0,
+    note: ''
   };
   stockColFilter = {
     sku: '',
@@ -3213,6 +3858,7 @@ export class AdminComponent implements OnInit {
     private gameService: GameApiService,
     private catService: CategoryApiService,
     private couponService: CouponApiService,
+    private ticketService: TicketApiService,
     private orderService: OrderService,
     private toast: ToastService,
     private router: Router
@@ -3297,6 +3943,14 @@ export class AdminComponent implements OnInit {
           this.users = res.data.content;
         }
       });
+
+    this.ticketService.getAdminTickets(undefined, 0, 50)
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        if (res?.data?.content) {
+          this.tickets = res.data.content;
+        }
+      });
   }
 
   private loadAllProductStocks(): void {
@@ -3337,6 +3991,7 @@ export class AdminComponent implements OnInit {
       case 'ORDERS': return 'Đơn hàng & Giao dịch';
       case 'USERS': return 'Người dùng & Phân quyền';
       case 'STOCK': return 'Kiểm kê tồn kho';
+      case 'TICKETS': return 'Phiếu hỗ trợ khách hàng';
       case 'SETTINGS': return 'Cài đặt hệ thống';
     }
   }
@@ -3633,6 +4288,12 @@ export class AdminComponent implements OnInit {
       const kw = this.userColFilter.phone.toLowerCase().trim();
       result = result.filter(u => (u.phone || '').toLowerCase().includes(kw));
     }
+    if (this.userColFilter.wallet !== 'ALL') {
+      result = result.filter(u => {
+        const bal = u.walletBalance || 0;
+        return this.userColFilter.wallet === 'HAS_BALANCE' ? bal > 0 : bal <= 0;
+      });
+    }
     if (this.userColFilter.role !== 'ALL') {
       result = result.filter(u => u.roles.includes(this.userColFilter.role));
     }
@@ -3649,6 +4310,7 @@ export class AdminComponent implements OnInit {
           case 'fullName': cmp = (a.fullName || '').localeCompare(b.fullName || '', 'vi'); break;
           case 'email': cmp = (a.email || '').localeCompare(b.email || '', 'vi'); break;
           case 'phone': cmp = (a.phone || '').localeCompare(b.phone || '', 'vi'); break;
+          case 'walletBalance': cmp = (a.walletBalance || 0) - (b.walletBalance || 0); break;
           case 'roles': cmp = a.roles.join(',').localeCompare(b.roles.join(','), 'vi'); break;
           case 'userStatus': cmp = (a.userStatus || '').localeCompare(b.userStatus || '', 'vi'); break;
         }
@@ -3664,6 +4326,7 @@ export class AdminComponent implements OnInit {
       this.userColFilter.fullName.trim() ||
       this.userColFilter.email.trim() ||
       this.userColFilter.phone.trim() ||
+      this.userColFilter.wallet !== 'ALL' ||
       this.userColFilter.role !== 'ALL' ||
       this.userColFilter.status !== 'ALL' ||
       this.tableSort.users.col
@@ -3671,7 +4334,7 @@ export class AdminComponent implements OnInit {
   }
 
   resetUserColFilters(): void {
-    this.userColFilter = { id: '', fullName: '', email: '', phone: '', role: 'ALL', status: 'ALL' };
+    this.userColFilter = { id: '', fullName: '', email: '', phone: '', wallet: 'ALL', role: 'ALL', status: 'ALL' };
     this.tableSort.users = { col: '', dir: 'asc' };
     this.tablePage.users = 1;
   }
@@ -4614,6 +5277,203 @@ export class AdminComponent implements OnInit {
     });
   }
 
+  // ─── USER CRUD & WALLET BALANCE MANAGER ────────────────────────────────
+  openUserCreateModal(): void {
+    this.editingUserId = null;
+    this.userForm = {
+      fullName: '',
+      email: '',
+      phone: '',
+      password: '',
+      userStatus: 'ACTIVE',
+      roles: ['CUSTOMER'],
+      initialBalance: 0
+    };
+    this.showUserModal = true;
+  }
+
+  editUser(u: AdminUserResponse): void {
+    this.editingUserId = u.userId;
+    this.userForm = {
+      fullName: u.fullName || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      password: '',
+      userStatus: u.userStatus,
+      roles: u.roles && u.roles.length > 0 ? [...u.roles] : ['CUSTOMER'],
+      initialBalance: u.walletBalance || 0
+    };
+    this.showUserModal = true;
+  }
+
+  toggleUserFormRole(role: string): void {
+    const idx = this.userForm.roles.indexOf(role);
+    if (idx >= 0) {
+      if (this.userForm.roles.length <= 1) {
+        this.toast.error('Tài khoản phải có ít nhất 1 vai trò.');
+        return;
+      }
+      this.userForm.roles = this.userForm.roles.filter(r => r !== role);
+    } else {
+      this.userForm.roles = [...this.userForm.roles, role];
+    }
+  }
+
+  saveUser(): void {
+    if (!this.userForm.fullName.trim() || !this.userForm.email.trim()) {
+      this.toast.error('Vui lòng nhập đầy đủ Họ tên và Email.');
+      return;
+    }
+    if (!this.editingUserId && (!this.userForm.password || this.userForm.password.length < 6)) {
+      this.toast.error('Mật khẩu tài khoản mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+    if (this.editingUserId && this.userForm.password && this.userForm.password.length < 6) {
+      this.toast.error('Mật khẩu mới phải có ít nhất 6 ký tự.');
+      return;
+    }
+
+    this.savingUser = true;
+    if (this.editingUserId) {
+      this.authService.updateAdminUser(this.editingUserId, {
+        fullName: this.userForm.fullName.trim(),
+        email: this.userForm.email.trim(),
+        phone: this.userForm.phone.trim() || undefined,
+        newPassword: this.userForm.password.trim() || undefined,
+        userStatus: this.userForm.userStatus,
+        roles: this.userForm.roles
+      }).subscribe({
+        next: () => {
+          this.savingUser = false;
+          this.showUserModal = false;
+          this.toast.success('Đã cập nhật thông tin tài khoản!');
+          this.refreshAllData();
+        },
+        error: err => {
+          this.savingUser = false;
+          this.toast.error(err?.message || 'Không thể cập nhật tài khoản.');
+        }
+      });
+    } else {
+      this.authService.createAdminUser({
+        fullName: this.userForm.fullName.trim(),
+        email: this.userForm.email.trim(),
+        password: this.userForm.password,
+        phone: this.userForm.phone.trim() || undefined,
+        userStatus: this.userForm.userStatus,
+        roles: this.userForm.roles,
+        initialBalance: Number(this.userForm.initialBalance) || 0
+      }).subscribe({
+        next: () => {
+          this.savingUser = false;
+          this.showUserModal = false;
+          this.toast.success('Đã tạo tài khoản mới thành công!');
+          this.refreshAllData();
+        },
+        error: err => {
+          this.savingUser = false;
+          this.toast.error(err?.message || 'Không thể tạo tài khoản mới.');
+        }
+      });
+    }
+  }
+
+  deleteUser(u: AdminUserResponse): void {
+    if (!confirm(`Bạn có chắc chắn muốn xóa vĩnh viễn tài khoản "${u.fullName}" (${u.email})?`)) {
+      return;
+    }
+    this.authService.deleteAdminUser(u.userId).subscribe({
+      next: () => {
+        this.toast.info(`Đã xóa tài khoản ${u.email}.`);
+        this.refreshAllData();
+      },
+      error: err => {
+        this.toast.error(err?.message || 'Không thể xóa tài khoản này.');
+      }
+    });
+  }
+
+  openWalletModal(u: AdminUserResponse): void {
+    this.selectedUserForWallet = u;
+    this.walletAdjustForm = {
+      mode: 'ADD',
+      amount: 100000,
+      note: ''
+    };
+    this.userWalletTxs = [];
+    this.showWalletModal = true;
+    this.loadUserWalletTxs(u.userId);
+  }
+
+  closeWalletModal(): void {
+    this.showWalletModal = false;
+    this.selectedUserForWallet = null;
+    this.userWalletTxs = [];
+  }
+
+  loadUserWalletTxs(userId: number): void {
+    this.loadingWalletTxs = true;
+    this.authService.getAdminUserWalletTransactions(userId, 0, 15)
+      .pipe(catchError(() => of(null)))
+      .subscribe(res => {
+        this.loadingWalletTxs = false;
+        this.userWalletTxs = res?.data?.content || [];
+      });
+  }
+
+  setQuickWalletAmount(val: number): void {
+    this.walletAdjustForm.amount = val;
+  }
+
+  getPreviewWalletBalance(): number {
+    const current = this.selectedUserForWallet?.walletBalance || 0;
+    const amt = Number(this.walletAdjustForm.amount) || 0;
+    if (this.walletAdjustForm.mode === 'ADD') return current + amt;
+    if (this.walletAdjustForm.mode === 'SUBTRACT') return current - amt;
+    return amt;
+  }
+
+  submitWalletAdjust(): void {
+    if (!this.selectedUserForWallet) return;
+    const amt = Number(this.walletAdjustForm.amount);
+    if (Number.isNaN(amt) || amt < 0) {
+      this.toast.error('Số tiền không hợp lệ.');
+      return;
+    }
+    if ((this.walletAdjustForm.mode === 'ADD' || this.walletAdjustForm.mode === 'SUBTRACT') && amt <= 0) {
+      this.toast.error('Số tiền cộng/trừ phải lớn hơn 0.');
+      return;
+    }
+    if (this.walletAdjustForm.mode === 'SUBTRACT' && this.getPreviewWalletBalance() < 0) {
+      this.toast.error('Số dư hiện tại không đủ để trừ số tiền này.');
+      return;
+    }
+
+    this.savingWallet = true;
+    this.authService.adjustAdminUserWallet(this.selectedUserForWallet.userId, {
+      mode: this.walletAdjustForm.mode,
+      amount: amt,
+      note: this.walletAdjustForm.note.trim() || undefined
+    }).subscribe({
+      next: res => {
+        this.savingWallet = false;
+        if (res?.data && this.selectedUserForWallet) {
+          this.selectedUserForWallet = res.data;
+          this.users = this.users.map(item => item.userId === res.data.userId ? res.data : item);
+        }
+        this.walletAdjustForm.note = '';
+        this.toast.success('Đã cập nhật số dư ví thành công!');
+        if (this.selectedUserForWallet) {
+          this.loadUserWalletTxs(this.selectedUserForWallet.userId);
+        }
+      },
+      error: err => {
+        this.savingWallet = false;
+        this.toast.error(err?.message || 'Không thể cập nhật số dư ví.');
+      }
+    });
+  }
+
   getInitials(name: string): string {
     if (!name) return 'A';
     const parts = name.trim().split(/\s+/);
@@ -4808,5 +5668,41 @@ export class AdminComponent implements OnInit {
         }
       });
     }
+  }
+
+  // ─── SUPPORT TICKETS MANAGEMENT ──────────────────────────────────────────
+  getOpenTicketCount(): number {
+    return this.tickets.filter(t => t.ticketStatus === 'OPEN' || t.ticketStatus === 'IN_PROGRESS').length;
+  }
+
+  getFilteredTickets(): TicketResponse[] {
+    if (this.ticketFilterStatus === 'ALL') return this.tickets;
+    return this.tickets.filter(t => t.ticketStatus === this.ticketFilterStatus);
+  }
+
+  changeTicketStatus(tk: TicketResponse, status: 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED'): void {
+    this.ticketService.updateAdminTicketStatus(tk.ticketId, status).subscribe({
+      next: () => {
+        this.toast.success(`Đã cập nhật phiếu ${tk.ticketCode} sang ${status}.`);
+        this.refreshAllData();
+      },
+      error: err => {
+        this.toast.error(err?.message || 'Không thể cập nhật trạng thái phiếu.');
+      }
+    });
+  }
+
+  addAdminTicketNote(tk: TicketResponse): void {
+    const note = prompt(`Nhập ghi chú sau khi liên hệ khách (${tk.ticketCode}):`);
+    if (!note || !note.trim()) return;
+    this.ticketService.replyAdminTicket(tk.ticketId, note.trim(), false).subscribe({
+      next: () => {
+        this.toast.success(`Đã lưu ghi chú cho phiếu ${tk.ticketCode}.`);
+        this.refreshAllData();
+      },
+      error: err => {
+        this.toast.error(err?.message || 'Không thể lưu ghi chú.');
+      }
+    });
   }
 }

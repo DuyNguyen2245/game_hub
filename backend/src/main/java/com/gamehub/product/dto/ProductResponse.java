@@ -27,30 +27,21 @@ public record ProductResponse(
         CategorySummary category,
         List<ProductResourceDto> resources,
         List<ProductImageDto> images,
-        Double averageRating,
-        Long reviewCount,
-        Long favoriteCount,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
     public static ProductResponse from(Product product) {
-        return from(product, List.of(), List.of(), null, 0L, 0L);
+        return from(product, List.of(), List.of());
     }
 
     public static ProductResponse from(Product product, List<ProductResourceDto> resources) {
-        return from(product, resources, List.of(), null, 0L, 0L);
+        return from(product, resources, List.of());
     }
 
     public static ProductResponse from(
             Product product,
             List<ProductResourceDto> resources,
-            List<ProductImageDto> images,
-            Double averageRating,
-            Long reviewCount,
-            Long favoriteCount) {
-        Double roundedRating = averageRating != null
-                ? Math.round(averageRating * 10.0) / 10.0
-                : null;
+            List<ProductImageDto> images) {
         return new ProductResponse(
                 product.getProductId(),
                 product.getSku(),
@@ -81,9 +72,6 @@ public record ProductResponse(
                 ),
                 resources != null ? resources : List.of(),
                 images != null ? images : List.of(),
-                roundedRating,
-                reviewCount != null ? reviewCount : 0L,
-                favoriteCount != null ? favoriteCount : 0L,
                 product.getCreatedAt(),
                 product.getUpdatedAt()
         );

@@ -10,6 +10,7 @@ import { AuthModalComponent } from '../../components/auth-modal/auth-modal.compo
 import { CartModalComponent } from '../../components/cart-modal/cart-modal.component';
 import { ProductDetailModalComponent } from '../../components/product-detail-modal/product-detail-modal.component';
 import { OrderHistoryModalComponent } from '../../components/order-history-modal/order-history-modal.component';
+import { SupportModalComponent } from '../../components/support-modal/support-modal.component';
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ProductResponse } from '../../core/models/product.model';
@@ -26,7 +27,8 @@ import { ProductResponse } from '../../core/models/product.model';
     AuthModalComponent,
     CartModalComponent,
     ProductDetailModalComponent,
-    OrderHistoryModalComponent
+    OrderHistoryModalComponent,
+    SupportModalComponent
   ],
   template: `
     <!-- Header -->
@@ -35,7 +37,8 @@ import { ProductResponse } from '../../core/models/product.model';
       (openLogin)="openAuthModal('login')"
       (openRegister)="openAuthModal('register')"
       (openCart)="showCartModal = true"
-      (openOrders)="showOrdersModal = true">
+      (openOrders)="showOrdersModal = true"
+      (openSupport)="showSupportModal = true">
     </app-header>
 
     <!-- Main Store Content -->
@@ -44,7 +47,8 @@ import { ProductResponse } from '../../core/models/product.model';
     <!-- Footer -->
     <app-footer
       (openOrders)="showOrdersModal = true"
-      (openAuth)="openAuthModal('login')">
+      (openAuth)="openAuthModal('login')"
+      (openSupport)="showSupportModal = true">
     </app-footer>
 
     <!-- Modals -->
@@ -77,6 +81,12 @@ import { ProductResponse } from '../../core/models/product.model';
       [isOpen]="showOrdersModal"
       (closeEvent)="showOrdersModal = false">
     </app-order-history-modal>
+
+    <app-support-modal
+      [isOpen]="showSupportModal"
+      (closeEvent)="showSupportModal = false"
+      (openLoginEvent)="openAuthModal('login')">
+    </app-support-modal>
   `
 })
 export class StoreLayoutComponent implements OnInit, OnDestroy {
@@ -89,6 +99,7 @@ export class StoreLayoutComponent implements OnInit, OnDestroy {
   showCartModal = false;
   showDetailModal = false;
   showOrdersModal = false;
+  showSupportModal = false;
 
   selectedProduct: ProductResponse | null = null;
 

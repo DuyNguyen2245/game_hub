@@ -1,4 +1,4 @@
-import { Component, EventEmitter, OnInit, Output } from '@angular/core';
+import { Component, EventEmitter, OnDestroy, OnInit, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -9,6 +9,7 @@ import { CartService } from '../../core/services/cart.service';
 import { ToastService } from '../../core/services/toast.service';
 import { GameResponse, CategoryResponse } from '../../core/models/catalog.model';
 import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSortOption } from '../../core/models/product.model';
+import { FacetVisualInfo, GameFilterMeta, getGameFilterMeta, resolveFacetVisual } from '../../core/utils/gacha-visual-catalog.util';
 
 @Component({
   selector: 'app-home',
@@ -54,15 +55,56 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
               </div>
             </div>
 
-            <!-- Hero Graphic Showcase -->
+            <!-- Hero Graphic Showcase (Interactive Gacha Banner Carousel) -->
             <div class="hero-visual">
-              <div class="visual-card">
-                <img src="https://images.unsplash.com/photo-1542751371-adc38448a05e?w=600&auto=format&fit=crop&q=80" alt="Featured Game" class="visual-img" />
-                <div class="visual-overlay">
-                  <span class="badge-pill badge-hot">🔥 HOT TRENDING</span>
-                  <div class="visual-game-title">Wuthering Waves · Jinhsi & Changli</div>
-                  <div class="visual-game-price">Giá chỉ từ: <strong>45.000đ</strong></div>
+              <div
+                class="visual-card gacha-showcase"
+                [style.--banner-accent]="activeHeroBanner.accent"
+                (click)="selectBannerGame(activeHeroBanner.slug)">
+                <!-- Blurred atmospheric gacha backdrop -->
+                <img [src]="activeHeroBanner.image" [alt]="activeHeroBanner.game" class="visual-bg-blur" />
+
+                <!-- Framed crisp Gacha Key Art -->
+                <div class="gacha-art-stage">
+                  <div class="gacha-rarity-tag">★★★★★ SSR · {{ activeHeroBanner.tag }}</div>
+                  <div class="gacha-portrait-frame">
+                    <img [src]="activeHeroBanner.image" [alt]="activeHeroBanner.game" class="gacha-portrait-img" />
+                    <div class="gacha-holo-sweep"></div>
+                  </div>
                 </div>
+
+                <!-- Overlay Info -->
+                <div class="visual-overlay">
+                  <div class="visual-top-row">
+                    <span class="badge-pill badge-hot">🔥 {{ activeHeroBanner.badge }}</span>
+                    <button
+                      type="button"
+                      class="autoplay-toggle-btn"
+                      [class.paused]="!heroAutoPlay"
+                      (click)="toggleHeroAutoPlay($event)"
+                      [title]="heroAutoPlay ? 'Tạm dừng tự chuyển banner' : 'Bật tự chuyển banner'">
+                      {{ heroAutoPlay ? '⏸ Auto' : '▶ Auto' }}
+                    </button>
+                  </div>
+                  <div class="visual-game-title">{{ activeHeroBanner.title }}</div>
+                  <div class="visual-game-price">
+                    Giá chỉ từ: <strong>{{ activeHeroBanner.priceText }}</strong>
+                    <span class="visual-cta-hint">· Bấm xem kho acc →</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tactile Gacha Banner Switcher Toggle Pills -->
+              <div class="hero-banner-switcher">
+                <button
+                  type="button"
+                  *ngFor="let b of heroBanners; let idx = index"
+                  class="banner-pill"
+                  [class.active]="activeHeroIndex === idx"
+                  (click)="switchHeroBanner(idx)">
+                  <img [src]="b.image" [alt]="b.shortName" class="bp-thumb" />
+                  <span>{{ b.shortName }}</span>
+                </button>
               </div>
             </div>
           </div>
@@ -95,6 +137,21 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
 
             <!-- Game Toolbar -->
             <div class="game-toolbar">
+              <label class="wg-switch purple" title="Chỉ hiển thị các tựa game Gacha Anime">
+                <input type="checkbox" [(ngModel)]="onlyGachaGames" (ngModelChange)="filterGames()" />
+                <span class="wg-switch-track"><span class="wg-switch-thumb"></span></span>
+                <span>✨ Chỉ Game Gacha</span>
+              </label>
+
+              <button
+                type="button"
+                class="toggle-drawer-btn"
+                [class.active]="showAlphabetBar"
+                (click)="showAlphabetBar = !showAlphabetBar">
+                <span>🔤 A–Z</span>
+                <span class="wg-chevron" [class.rotated]="showAlphabetBar">▾</span>
+              </button>
+
               <div class="search-pill">
                 <span class="icon">🔍</span>
                 <input 
@@ -112,23 +169,27 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
             </div>
           </div>
 
-          <!-- Alphabet Ribbon Filter -->
-          <div class="alphabet-ribbon">
-            <button 
-              type="button" 
-              class="alpha-btn" 
-              [class.active]="selectedAlpha === 'ALL'"
-              (click)="selectAlpha('ALL')">
-              # Tất cả
-            </button>
-            <button 
-              type="button" 
-              *ngFor="let char of alphabet" 
-              class="alpha-btn"
-              [class.active]="selectedAlpha === char"
-              (click)="selectAlpha(char)">
-              {{ char }}
-            </button>
+          <!-- Collapsible Alphabet Ribbon Filter -->
+          <div class="wg-collapse" [class.open]="showAlphabetBar">
+            <div class="wg-collapse-inner">
+              <div class="alphabet-ribbon">
+                <button 
+                  type="button" 
+                  class="alpha-btn" 
+                  [class.active]="selectedAlpha === 'ALL'"
+                  (click)="selectAlpha('ALL')">
+                  # Tất cả
+                </button>
+                <button 
+                  type="button" 
+                  *ngFor="let char of alphabet" 
+                  class="alpha-btn"
+                  [class.active]="selectedAlpha === char"
+                  (click)="selectAlpha(char)">
+                  {{ char }}
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Game Cards Grid -->
@@ -199,9 +260,29 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
               </button>
             </div>
 
-            <!-- Sort By Select -->
+            <!-- Sort By & Interactive View/Filter Toggles -->
             <div class="sort-box">
-              <span class="sort-label">Sắp xếp:</span>
+              <!-- Sliding Segmented View Toggle (Grid / List) -->
+              <div class="view-mode-toggle" role="group" aria-label="Chế độ hiển thị">
+                <span class="vmt-slider" [class.list-pos]="productViewMode === 'list'"></span>
+                <button
+                  type="button"
+                  class="vmt-btn"
+                  [class.active]="productViewMode === 'grid'"
+                  (click)="productViewMode = 'grid'"
+                  title="Hiển thị dạng lưới">
+                  ⊞ Lưới
+                </button>
+                <button
+                  type="button"
+                  class="vmt-btn"
+                  [class.active]="productViewMode === 'list'"
+                  (click)="productViewMode = 'list'"
+                  title="Hiển thị dạng danh sách">
+                  ☰ Danh sách
+                </button>
+              </div>
+
               <select [(ngModel)]="productSort" (change)="currentPage = 0; loadProducts()" class="select-pill">
                 <option value="latest">Mới nhất</option>
                 <option value="price-asc">Giá: Thấp đến cao</option>
@@ -217,70 +298,186 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
             </div>
           </div>
 
-          <!-- Account Resource Search & Facets Bar -->
-          <div class="resource-filter-panel">
-            <div class="rf-top-row">
-              <div class="rf-search-wrap">
-                <span class="icon">⚔️</span>
-                <input
-                  type="text"
-                  [(ngModel)]="resourceTermsInput"
-                  (keyup.enter)="applyResourceFilter()"
-                  placeholder="Lọc theo nhân vật, kiếm/vũ khí, tiến trình map... (dùng dấu phẩy để kết hợp, VD: Ayaka, Ánh Sáng Đêm Sương Mù)" />
-              </div>
+          <!-- Interactive Quick Toggle Switches & Collapsible Resource Filter Trigger -->
+          <div class="quick-toggles-bar">
+            <div class="qt-switches">
+              <label class="wg-switch amber">
+                <input type="checkbox" [(ngModel)]="onlySaleProducts" />
+                <span class="wg-switch-track"><span class="wg-switch-thumb"></span></span>
+                <span>🔥 Chỉ hiện Đang Sale</span>
+              </label>
 
-              <select [(ngModel)]="minGems" (change)="applyResourceFilter()" class="select-pill rf-gems-select">
-                <option [ngValue]="undefined">💎 Gems: Tất cả</option>
-                <option [ngValue]="10000">💎 ≥ 10,000 Gems</option>
-                <option [ngValue]="20000">💎 ≥ 20,000 Gems</option>
-                <option [ngValue]="50000">💎 ≥ 50,000 Gems</option>
-                <option [ngValue]="100000">💎 ≥ 100,000 Gems</option>
-              </select>
-
-              <button type="button" class="btn-pill btn-pill-primary btn-pill-sm" (click)="applyResourceFilter()">
-                Lọc tài nguyên
-              </button>
-
-              <button
-                *ngIf="hasActiveResourceFilters()"
-                type="button"
-                class="btn-clear-rf"
-                (click)="clearResourceFilters()">
-                ✕ Xóa lọc
-              </button>
+              <label class="wg-switch">
+                <input type="checkbox" [(ngModel)]="showCardResources" />
+                <span class="wg-switch-track"><span class="wg-switch-thumb"></span></span>
+                <span>💎 Hiện tài nguyên trên thẻ</span>
+              </label>
             </div>
 
-            <!-- Clickable Quick Facets (Characters & Weapons from DB) -->
-            <div *ngIf="resourceFacets.characters.length > 0 || resourceFacets.weapons.length > 0" class="rf-facets-wrap">
-              <div *ngIf="resourceFacets.characters.length > 0" class="rf-facet-group">
-                <span class="rf-facet-label">⭐ Nhân vật:</span>
-                <div class="rf-facet-chips">
+            <button
+              *ngIf="selectedGameId; else pickGameHint"
+              type="button"
+              class="toggle-drawer-btn accent"
+              [class.active]="showResourceDrawer"
+              (click)="showResourceDrawer = !showResourceDrawer">
+              <span>⚔️ Lọc {{ getSelectedGameName() }}</span>
+              <span *ngIf="getActiveResourceFilterCount() > 0" class="drawer-count-badge">
+                {{ getActiveResourceFilterCount() }}
+              </span>
+              <span class="wg-chevron" [class.rotated]="showResourceDrawer">▾</span>
+            </button>
+            <ng-template #pickGameHint>
+              <button type="button" class="pick-game-hint-btn" (click)="scrollToGames()">
+                ✨ Chọn 1 game ở trên để lọc Nhân vật & Vũ khí có ảnh trực quan ↑
+              </button>
+            </ng-template>
+          </div>
+
+          <!-- Game-Scoped Visual Character & Weapon Picker (Opens when a game is selected) -->
+          <div *ngIf="selectedGameId" class="wg-collapse" [class.open]="showResourceDrawer">
+            <div class="wg-collapse-inner">
+              <div class="gacha-picker-panel">
+                <!-- Top Search Bar + Selected Counter -->
+                <div class="gp-top-bar">
+                  <div class="gp-search-wrap">
+                    <input
+                      type="text"
+                      [(ngModel)]="facetSearchKeyword"
+                      [placeholder]="getActiveGameMeta().placeholder"
+                      class="gp-search-input" />
+                    <button
+                      *ngIf="facetSearchKeyword"
+                      type="button"
+                      class="gp-search-clear"
+                      (click)="facetSearchKeyword = ''">
+                      ✕
+                    </button>
+                  </div>
+                  <div class="gp-top-counter">
+                    Đã chọn <strong>{{ selectedFacetTerms.length }}/{{ maxFacetSelections }}</strong>
+                  </div>
+                </div>
+
+                <!-- Loading Facets -->
+                <div *ngIf="loadingFacets" class="gp-empty-note">
+                  Đang tải danh sách nhân vật & vũ khí của {{ getSelectedGameName() }}...
+                </div>
+
+                <!-- Characters Visual Grid -->
+                <div *ngIf="!loadingFacets && getFilteredCharacterVisuals().length > 0" class="gp-section">
+                  <div class="gp-section-title">{{ getActiveGameMeta().charTitle }}</div>
+                  <div class="gp-grid">
+                    <button
+                      type="button"
+                      *ngFor="let ch of getFilteredCharacterVisuals()"
+                      class="gp-card"
+                      [class.selected]="isFacetSelected(ch.name)"
+                      [style.--item-accent]="ch.accent"
+                      (click)="toggleFacetTerm(ch.name)"
+                      [title]="ch.name">
+                      <div class="gp-thumb-frame">
+                        <img
+                          [src]="ch.imageUrl"
+                          [alt]="ch.name"
+                          loading="lazy"
+                          (error)="onFacetImgError($event, ch.fallbackUrl)" />
+                        <span class="gp-rarity-bar"></span>
+                      </div>
+                      <span class="gp-item-name">{{ ch.name }}</span>
+                      <span *ngIf="isFacetSelected(ch.name)" class="gp-selected-tick">✓</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Weapons Visual Grid -->
+                <div *ngIf="!loadingFacets && getFilteredWeaponVisuals().length > 0" class="gp-section">
+                  <div class="gp-section-title">{{ getActiveGameMeta().weaponTitle }}</div>
+                  <div class="gp-grid">
+                    <button
+                      type="button"
+                      *ngFor="let wp of getFilteredWeaponVisuals()"
+                      class="gp-card weapon-card"
+                      [class.selected]="isFacetSelected(wp.name)"
+                      [style.--item-accent]="wp.accent"
+                      (click)="toggleFacetTerm(wp.name)"
+                      [title]="wp.name">
+                      <div class="gp-thumb-frame">
+                        <img
+                          [src]="wp.imageUrl"
+                          [alt]="wp.name"
+                          loading="lazy"
+                          (error)="onFacetImgError($event, wp.fallbackUrl)" />
+                        <span class="gp-rarity-bar weapon"></span>
+                      </div>
+                      <span class="gp-item-name">{{ wp.name }}</span>
+                      <span *ngIf="isFacetSelected(wp.name)" class="gp-selected-tick">✓</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- No facets match search or game has none -->
+                <div
+                  *ngIf="!loadingFacets && getFilteredCharacterVisuals().length === 0 && getFilteredWeaponVisuals().length === 0"
+                  class="gp-empty-note">
+                  {{ facetSearchKeyword
+                    ? 'Không tìm thấy nhân vật hoặc vũ khí nào khớp với "' + facetSearchKeyword + '".'
+                    : 'Tựa game này hiện chỉ lọc theo danh mục, giá hoặc ' + getActiveGameMeta().gemsLabel + '.' }}
+                </div>
+
+                <!-- Selected Chips Preview (if any) -->
+                <div *ngIf="selectedFacetTerms.length > 0" class="gp-selected-strip">
+                  <span class="gps-lbl">Đã chọn:</span>
                   <button
                     type="button"
-                    *ngFor="let ch of resourceFacets.characters"
-                    class="rf-chip"
-                    [class.active]="isFacetSelected(ch)"
-                    (click)="toggleFacetTerm(ch)">
-                    {{ ch }}
+                    *ngFor="let term of selectedFacetTerms"
+                    class="gps-tag"
+                    (click)="toggleFacetTerm(term)"
+                    title="Bấm để bỏ chọn">
+                    {{ term }} <span>✕</span>
                   </button>
                 </div>
-              </div>
 
-              <div *ngIf="resourceFacets.weapons.length > 0" class="rf-facet-group">
-                <span class="rf-facet-label">⚔️ Vũ khí / Kiếm:</span>
-                <div class="rf-facet-chips">
-                  <button
-                    type="button"
-                    *ngFor="let wp of resourceFacets.weapons"
-                    class="rf-chip weapon"
-                    [class.active]="isFacetSelected(wp)"
-                    (click)="toggleFacetTerm(wp)">
-                    {{ wp }}
-                  </button>
+                <!-- Bottom Footer Bar (Matches Reference UI) -->
+                <div class="gp-footer">
+                  <div class="gp-foot-left">
+                    <div class="gp-foot-count">
+                      Đang chọn <strong>{{ selectedFacetTerms.length }}/{{ maxFacetSelections }}</strong>
+                    </div>
+                    <div class="gp-foot-hint">
+                      Bấm vào ảnh bên trên để chọn nhân vật / vũ khí
+                    </div>
+                  </div>
+
+                  <div class="gp-foot-actions">
+                    <select [(ngModel)]="minGems" class="gp-gems-select" [attr.aria-label]="'Lọc theo ' + getActiveGameMeta().gemsLabel">
+                      <option [ngValue]="undefined">💎 {{ getActiveGameMeta().gemsLabel }}: Tất cả</option>
+                      <option [ngValue]="10000">💎 ≥ 10,000</option>
+                      <option [ngValue]="20000">💎 ≥ 20,000</option>
+                      <option [ngValue]="50000">💎 ≥ 50,000</option>
+                      <option [ngValue]="100000">💎 ≥ 100,000</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      class="gp-btn-clear"
+                      [disabled]="selectedFacetTerms.length === 0 && !minGems && !facetSearchKeyword"
+                      (click)="clearResourceFilters()">
+                      Bỏ chọn hết
+                    </button>
+
+                    <button
+                      type="button"
+                      class="gp-btn-search"
+                      (click)="applyVisualPickerSearch()">
+                      Tìm acc
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
+
+          <div id="products-grid-anchor"></div>
 
           <!-- Product Cards Grid -->
           <div *ngIf="loadingProducts" class="loading-box">
@@ -289,21 +486,22 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
           </div>
 
           <!-- Empty products -->
-          <div *ngIf="!loadingProducts && products.length === 0" class="empty-products">
+          <div *ngIf="!loadingProducts && getDisplayedProducts().length === 0" class="empty-products">
             <div class="empty-icon">🔍</div>
             <h3>Không tìm thấy sản phẩm phù hợp</h3>
-            <p>Hãy thử tìm với từ khóa khác hoặc bỏ chọn bộ lọc game/danh mục.</p>
+            <p>Hãy thử tìm với từ khóa khác hoặc bỏ chọn bộ lọc game/danh mục/sale.</p>
             <button type="button" class="btn-pill btn-pill-primary" (click)="resetAllFilters()">
               Xem tất cả sản phẩm
             </button>
           </div>
 
-          <!-- Products Grid -->
-          <div *ngIf="!loadingProducts && products.length > 0" class="product-grid">
-            <div *ngFor="let p of products" class="wg-acc-card" (click)="openDetail.emit(p)">
-              <!-- Thumbnail preview with zoom -->
+          <!-- Products Grid / List -->
+          <div *ngIf="!loadingProducts && getDisplayedProducts().length > 0" class="product-grid" [class.list-view]="productViewMode === 'list'">
+            <div *ngFor="let p of getDisplayedProducts()" class="wg-acc-card" (click)="openDetail.emit(p)">
+              <!-- Thumbnail preview with zoom & gacha shine -->
               <div class="wg-acc-thumb">
                 <img [src]="p.game.coverUrl || defaultCover" [alt]="p.name" />
+                <div class="acc-holo-shine"></div>
                 <div class="thumb-badges">
                   <span class="badge-pill badge-server">{{ p.serverName || p.region || 'Asia' }}</span>
                   <span *ngIf="p.salePrice" class="badge-pill badge-hot">
@@ -325,18 +523,22 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
                   <span *ngIf="p.region" class="spec-tag">{{ p.region }}</span>
                 </div>
 
-                <!-- Account Resources Preview List -->
-                <ul *ngIf="p.resources?.length" class="card-resource-list">
-                  <li *ngFor="let r of getCardResources(p)" class="card-res-row" [title]="r.label + ': ' + r.value">
-                    <span class="cr-label">{{ getResourceIcon(r.key) }} {{ r.label }}:</span>
-                    <strong class="cr-val" [class.cr-gems]="r.key === 'gems'" [class.cr-char]="r.key === 'characters'" [class.cr-weapon]="r.key === 'weapons'">
-                      {{ formatCardResource(r) }}
-                    </strong>
-                  </li>
-                  <li *ngIf="(p.resources?.length || 0) > 3" class="card-res-more">
-                    + {{ (p.resources?.length || 0) - 3 }} mục tài nguyên khác...
-                  </li>
-                </ul>
+                <!-- Smoothly Toggleable Account Resources Preview List -->
+                <div *ngIf="p.resources?.length" class="wg-collapse" [class.open]="showCardResources">
+                  <div class="wg-collapse-inner">
+                    <ul class="card-resource-list">
+                      <li *ngFor="let r of getCardResources(p)" class="card-res-row" [title]="r.label + ': ' + r.value">
+                        <span class="cr-label">{{ getResourceIcon(r.key) }} {{ r.label }}:</span>
+                        <strong class="cr-val" [class.cr-gems]="r.key === 'gems'" [class.cr-char]="r.key === 'characters'" [class.cr-weapon]="r.key === 'weapons'">
+                          {{ formatCardResource(r) }}
+                        </strong>
+                      </li>
+                      <li *ngIf="(p.resources?.length || 0) > 3" class="card-res-more">
+                        + {{ (p.resources?.length || 0) - 3 }} mục tài nguyên khác...
+                      </li>
+                    </ul>
+                  </div>
+                </div>
 
                 <!-- Footer: Stock & Price -->
                 <div class="wg-acc-foot">
@@ -509,24 +711,117 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
       position: relative;
       border-radius: var(--wg-radius-lg);
       overflow: hidden;
-      box-shadow: 0 16px 36px -12px rgba(22, 104, 255, 0.28);
+      box-shadow: 0 18px 42px -12px rgba(22, 104, 255, 0.35);
       aspect-ratio: 16/10;
-      background: #0f172a;
+      background: #0b1120;
+      cursor: pointer;
+      border: 1.5px solid rgba(56, 189, 248, 0.28);
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s ease;
     }
-    .visual-img {
+    .visual-card:hover {
+      transform: translateY(-4px) scale(1.01);
+      box-shadow: 0 24px 48px -12px rgba(99, 102, 241, 0.45);
+    }
+    .visual-bg-blur {
+      position: absolute;
+      inset: -12px;
+      width: calc(100% + 24px);
+      height: calc(100% + 24px);
+      object-fit: cover;
+      filter: blur(18px) saturate(1.5) brightness(0.55);
+      transform: scale(1.1);
+      transition: opacity 0.4s ease;
+    }
+    .gacha-art-stage {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding: 14px 18px;
+    }
+    .gacha-rarity-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(245, 158, 11, 0.45));
+      border: 1px solid rgba(251, 191, 36, 0.7);
+      color: #fef08a;
+      backdrop-filter: blur(6px);
+      margin-bottom: 8px;
+    }
+    .gacha-portrait-frame {
+      position: relative;
+      width: 122px;
+      height: 122px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 24px var(--banner-accent, rgba(56, 189, 248, 0.5));
+      animation: gachaFloat 3.6s ease-in-out infinite;
+    }
+    .gacha-portrait-img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.9;
+      transition: transform 0.45s ease;
+    }
+    .visual-card:hover .gacha-portrait-img {
+      transform: scale(1.08);
+    }
+    .gacha-holo-sweep {
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(110deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+      transform: skewX(-20deg);
+      transition: left 0.75s ease;
+    }
+    .visual-card:hover .gacha-holo-sweep {
+      left: 160%;
     }
     .visual-overlay {
       position: absolute;
+      z-index: 3;
       bottom: 0;
       left: 0;
       right: 0;
-      padding: 20px;
-      background: linear-gradient(to top, rgba(15, 23, 42, 0.95), transparent);
+      padding: 18px 20px;
+      background: linear-gradient(to top, rgba(7, 11, 23, 0.96) 20%, rgba(7, 11, 23, 0.6) 70%, transparent 100%);
       color: #ffffff;
+    }
+    .visual-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .autoplay-toggle-btn {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(15, 23, 42, 0.65);
+      color: #e2e8f0;
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: all 0.2s ease;
+    }
+    .autoplay-toggle-btn:hover {
+      background: rgba(56, 189, 248, 0.3);
+      border-color: #38bdf8;
+    }
+    .autoplay-toggle-btn.paused {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: rgba(251, 191, 36, 0.6);
+      color: #fde68a;
     }
     .visual-game-title {
       font-family: var(--wg-font-display);
@@ -535,13 +830,199 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
       margin-top: 6px;
     }
     .visual-game-price {
-      font-size: 13px;
+      font-size: 12.5px;
       color: #cbd5e1;
       margin-top: 2px;
     }
     .visual-game-price strong {
       color: #38bdf8;
       font-size: 15px;
+    }
+    .visual-cta-hint {
+      color: #93c5fd;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+    .hero-banner-switcher {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .banner-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1.5px solid var(--wg-border);
+      background: var(--wg-card-bg);
+      color: var(--wg-ink-2);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .banner-pill:hover {
+      border-color: var(--wg-blue-border);
+      transform: translateY(-2px);
+    }
+    .banner-pill.active {
+      background: var(--wg-gradient-blue);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 6px 14px -4px rgba(22, 104, 255, 0.45);
+      transform: translateY(-2px);
+    }
+    .bp-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    /* Interactive Toggle Controls */
+    .toggle-drawer-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--wg-radius-pill);
+      border: 1.5px solid var(--wg-border-input);
+      background: var(--wg-card-bg);
+      color: var(--wg-ink-2);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .toggle-drawer-btn:hover {
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .toggle-drawer-btn.active {
+      background: var(--wg-blue-soft);
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .toggle-drawer-btn.accent.active {
+      background: var(--wg-gradient-blue);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(22, 104, 255, 0.35);
+    }
+    .drawer-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+
+    /* Sliding Segmented View Mode Toggle */
+    .view-mode-toggle {
+      position: relative;
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      border-radius: var(--wg-radius-pill);
+      background: var(--wg-chip-bg);
+      border: 1px solid var(--wg-border-input);
+    }
+    .vmt-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      border-radius: var(--wg-radius-pill);
+      background: var(--wg-gradient-blue);
+      box-shadow: 0 2px 8px rgba(22, 104, 255, 0.35);
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .vmt-slider.list-pos {
+      transform: translateX(100%);
+    }
+    .vmt-btn {
+      position: relative;
+      z-index: 1;
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wg-ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.2s ease;
+    }
+    .vmt-btn.active {
+      color: #ffffff;
+    }
+
+    .quick-toggles-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding: 10px 14px;
+      border-radius: var(--wg-radius);
+      background: var(--wg-blue-surface);
+      border: 1px solid var(--wg-blue-border-soft);
+    }
+    .qt-switches {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Product List View Mode */
+    .product-grid.list-view {
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 768px) {
+      .product-grid.list-view .wg-acc-card {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .product-grid.list-view .wg-acc-thumb {
+        width: 240px;
+        flex-shrink: 0;
+        aspect-ratio: auto;
+        min-height: 175px;
+      }
+      .product-grid.list-view .prod-title {
+        min-height: auto;
+      }
+    }
+    .acc-holo-shine {
+      position: absolute;
+      top: 0;
+      left: -120%;
+      width: 55%;
+      height: 100%;
+      background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.45) 50%, transparent 100%);
+      transform: skewX(-22deg);
+      pointer-events: none;
+    }
+    .wg-acc-card:hover .acc-holo-shine {
+      left: 160%;
+      transition: left 0.75s ease;
+    }
+    .wg-acc-card {
+      animation: cardFadeSlide 0.28s ease both;
     }
 
     /* 2. Notice Ticker */
@@ -1238,11 +1719,373 @@ import { ProductResourceFacets, ProductResourceItem, ProductResponse, ProductSor
       text-align: right;
       margin-top: 2px;
     }
+
+    /* GAME-SCOPED VISUAL CHARACTER & WEAPON PICKER (WibuGem Style) */
+    .pick-game-hint-btn {
+      border: 1px dashed var(--wg-blue-border);
+      background: var(--wg-blue-soft);
+      color: var(--wg-blue);
+      padding: 6px 14px;
+      border-radius: var(--wg-radius-pill);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--wg-transition);
+    }
+    .pick-game-hint-btn:hover {
+      background: var(--wg-blue);
+      color: #ffffff;
+      border-style: solid;
+    }
+    .gacha-picker-panel {
+      background: #12151d;
+      color: #f1f5f9;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      box-shadow: 0 18px 42px -16px rgba(15, 23, 42, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .gp-top-bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .gp-search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+    .gp-search-input {
+      width: 100%;
+      height: 44px;
+      padding: 0 36px 0 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #232730;
+      color: #f8fafc !important;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .gp-search-input::placeholder {
+      color: #8b95a7;
+    }
+    .gp-search-input:focus {
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+    .gp-search-clear {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .gp-top-counter {
+      font-size: 13px;
+      color: #94a3b8;
+      white-space: nowrap;
+    }
+    .gp-top-counter strong {
+      color: #f8fafc;
+    }
+
+    .gp-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .gp-section-title {
+      font-family: var(--wg-font-display);
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+      letter-spacing: 0.2px;
+    }
+    .gp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+      gap: 8px;
+    }
+    .gp-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px 6px 7px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #1a1e28;
+      color: #e2e8f0;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .gp-card:hover {
+      background: #232938;
+      border-color: var(--item-accent, #60a5fa);
+      transform: translateY(-2px);
+    }
+    .gp-card.selected {
+      background: rgba(37, 99, 235, 0.22);
+      border-color: #3b82f6;
+      box-shadow: 0 0 0 1px #3b82f6, 0 6px 18px -6px rgba(59, 130, 246, 0.55);
+      color: #ffffff;
+    }
+    .gp-thumb-frame {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: linear-gradient(145deg, #2d3446, #181c26);
+      border: 1.5px solid rgba(250, 204, 21, 0.55);
+    }
+    .gp-thumb-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .gp-rarity-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #f59e0b, #fde047, #f59e0b);
+    }
+    .gp-rarity-bar.weapon {
+      background: linear-gradient(90deg, #a855f7, #38bdf8, #a855f7);
+    }
+    .gp-item-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.28;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      flex: 1;
+    }
+    .gp-selected-tick {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid #12151d;
+    }
+    .gp-empty-note {
+      font-size: 13px;
+      color: #94a3b8;
+      text-align: center;
+      padding: 18px 12px;
+      border: 1px dashed rgba(148, 163, 184, 0.22);
+      border-radius: 10px;
+    }
+    .gp-selected-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.18);
+    }
+    .gps-lbl {
+      font-size: 11.5px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+    .gps-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(59, 130, 246, 0.5);
+      background: rgba(37, 99, 235, 0.2);
+      color: #93c5fd;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gps-tag:hover {
+      background: rgba(239, 68, 68, 0.25);
+      border-color: rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+    }
+    .gp-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    .gp-foot-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .gp-foot-count {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .gp-foot-count strong {
+      color: #ffffff;
+    }
+    .gp-foot-hint {
+      font-size: 11.5px;
+      color: #64748b;
+    }
+    .gp-foot-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .gp-gems-select {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: #1f2430;
+      color: #e2e8f0 !important;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .gp-btn-clear {
+      height: 38px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: #1e232f;
+      color: #e2e8f0;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .gp-btn-clear:hover:not(:disabled) {
+      border-color: #f87171;
+      color: #fca5a5;
+    }
+    .gp-btn-clear:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .gp-btn-search {
+      height: 38px;
+      padding: 0 22px;
+      border-radius: 9px;
+      border: none;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px -4px rgba(37, 99, 235, 0.55);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .gp-btn-search:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px -4px rgba(59, 130, 246, 0.7);
+    }
   `]
 })
-export class HomeComponent implements OnInit {
+export class HomeComponent implements OnInit, OnDestroy {
   @Output() openDetail = new EventEmitter<ProductResponse>();
   @Output() openAnnouncement = new EventEmitter<void>();
+
+  // Interactive Gacha Hero Banners
+  readonly heroBanners = [
+    {
+      slug: 'wuthering-waves',
+      game: 'Wuthering Waves',
+      shortName: 'WuWa',
+      tag: 'RESONANCE 4.0',
+      badge: 'HOT TRENDING',
+      title: 'Wuthering Waves · Jiyan & Yinlin UL50',
+      priceText: '45.000đ',
+      image: '/images/games/wuthering-waves.png',
+      accent: 'rgba(6, 182, 212, 0.65)'
+    },
+    {
+      slug: 'genshin-impact',
+      game: 'Genshin Impact',
+      shortName: 'Genshin',
+      tag: 'ELECTRO ARCHON',
+      badge: 'ENDGAME VIP',
+      title: 'Genshin Impact · AR58 C2 Raiden + Furina',
+      priceText: '680.000đ',
+      image: '/images/games/genshin-impact.png',
+      accent: 'rgba(168, 85, 247, 0.65)'
+    },
+    {
+      slug: 'honkai-star-rail',
+      game: 'Honkai: Star Rail',
+      shortName: 'Star Rail',
+      tag: 'ASTRAL EXPRESS',
+      badge: 'FULL META',
+      title: 'Honkai: Star Rail · TB65 Clear MoC 12',
+      priceText: '1.490.000đ',
+      image: '/images/games/honkai-star-rail.png',
+      accent: 'rgba(236, 72, 153, 0.65)'
+    },
+    {
+      slug: 'zenless-zone-zero',
+      game: 'Zenless Zone Zero',
+      shortName: 'ZZZ',
+      tag: 'NEW ERIDU',
+      badge: 'REROLL S-RANK',
+      title: 'Zenless Zone Zero · Acc Starter S-Rank',
+      priceText: '99.000đ',
+      image: '/images/games/zenless-zone-zero.png',
+      accent: 'rgba(245, 158, 11, 0.65)'
+    }
+  ];
+  activeHeroIndex = 0;
+  heroAutoPlay = true;
+  private heroTimer?: ReturnType<typeof setInterval>;
+
+  private readonly gachaSlugs = new Set([
+    'genshin-impact',
+    'wuthering-waves',
+    'honkai-star-rail',
+    'zenless-zone-zero',
+    'fate-grand-order',
+    'arknights',
+    'azur-lane'
+  ]);
+
+  // Interactive UI Toggles
+  onlyGachaGames = false;
+  showAlphabetBar = false;
+  showResourceDrawer = false;
+  onlySaleProducts = false;
+  showCardResources = true;
+  productViewMode: 'grid' | 'list' = 'grid';
 
   // Data
   games: GameResponse[] = [];
@@ -1258,9 +2101,14 @@ export class HomeComponent implements OnInit {
   selectedCategoryId?: number;
   productKeyword = '';
   resourceTermsInput = '';
+  facetSearchKeyword = '';
   selectedFacetTerms: string[] = [];
+  readonly maxFacetSelections = 10;
   minGems?: number;
   resourceFacets: ProductResourceFacets = { characters: [], weapons: [] };
+  characterVisuals: FacetVisualInfo[] = [];
+  weaponVisuals: FacetVisualInfo[] = [];
+  loadingFacets = false;
   productSort: ProductSortOption = 'latest';
 
   // Pagination
@@ -1271,7 +2119,11 @@ export class HomeComponent implements OnInit {
   loadingProducts = false;
 
   alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=600&auto=format&fit=crop&q=80';
+  defaultCover = '/images/games/wuthering-waves.png';
+
+  get activeHeroBanner() {
+    return this.heroBanners[this.activeHeroIndex] || this.heroBanners[0];
+  }
 
   constructor(
     private gameService: GameApiService,
@@ -1283,6 +2135,7 @@ export class HomeComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.startHeroAutoPlay();
     this.loadGames();
     this.loadCategories();
     this.route.queryParams.subscribe(params => {
@@ -1292,6 +2145,7 @@ export class HomeComponent implements OnInit {
       if (gameIdParam !== undefined) {
         const parsedId = Number(gameIdParam);
         this.selectedGameId = Number.isNaN(parsedId) ? undefined : parsedId;
+        this.showResourceDrawer = !!this.selectedGameId;
       }
       if (qParam !== undefined) {
         this.productKeyword = qParam;
@@ -1336,14 +2190,72 @@ export class HomeComponent implements OnInit {
   }
 
   loadResourceFacets(): void {
+    if (!this.selectedGameId) {
+      this.resourceFacets = { characters: [], weapons: [] };
+      this.characterVisuals = [];
+      this.weaponVisuals = [];
+      this.loadingFacets = false;
+      return;
+    }
+    this.loadingFacets = true;
     this.productService.getResourceFacets(this.selectedGameId).subscribe({
       next: res => {
+        this.loadingFacets = false;
         this.resourceFacets = res.data || { characters: [], weapons: [] };
+        this.characterVisuals = (this.resourceFacets.characters || []).map(name =>
+          resolveFacetVisual(name, 'character')
+        );
+        this.weaponVisuals = (this.resourceFacets.weapons || []).map(name =>
+          resolveFacetVisual(name, 'weapon')
+        );
       },
       error: () => {
+        this.loadingFacets = false;
         this.resourceFacets = { characters: [], weapons: [] };
+        this.characterVisuals = [];
+        this.weaponVisuals = [];
       }
     });
+  }
+
+  getActiveGameMeta(): GameFilterMeta {
+    const game = this.games.find(g => g.id === this.selectedGameId);
+    return getGameFilterMeta(game?.slug, game?.name);
+  }
+
+  getFilteredCharacterVisuals(): FacetVisualInfo[] {
+    const kw = this.facetSearchKeyword.trim().toLowerCase();
+    if (!kw) return this.characterVisuals;
+    return this.characterVisuals.filter(c => c.name.toLowerCase().includes(kw));
+  }
+
+  getFilteredWeaponVisuals(): FacetVisualInfo[] {
+    const kw = this.facetSearchKeyword.trim().toLowerCase();
+    if (!kw) return this.weaponVisuals;
+    return this.weaponVisuals.filter(w => w.name.toLowerCase().includes(kw));
+  }
+
+  onFacetImgError(event: Event, fallbackUrl: string): void {
+    const img = event.target as HTMLImageElement | null;
+    if (img && img.src !== fallbackUrl) {
+      img.src = fallbackUrl;
+    }
+  }
+
+  scrollToGames(): void {
+    const el = document.getElementById('games-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  applyVisualPickerSearch(): void {
+    this.currentPage = 0;
+    this.loadProducts();
+    const el = document.getElementById('products-grid-anchor');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   private getCombinedResourceTerms(): string | undefined {
@@ -1382,8 +2294,77 @@ export class HomeComponent implements OnInit {
     });
   }
 
+  ngOnDestroy(): void {
+    this.stopHeroAutoPlay();
+  }
+
+  private startHeroAutoPlay(): void {
+    this.stopHeroAutoPlay();
+    if (!this.heroAutoPlay) return;
+    this.heroTimer = setInterval(() => {
+      this.activeHeroIndex = (this.activeHeroIndex + 1) % this.heroBanners.length;
+    }, 4500);
+  }
+
+  private stopHeroAutoPlay(): void {
+    if (this.heroTimer) {
+      clearInterval(this.heroTimer);
+      this.heroTimer = undefined;
+    }
+  }
+
+  switchHeroBanner(index: number): void {
+    this.activeHeroIndex = index;
+    if (this.heroAutoPlay) {
+      this.startHeroAutoPlay();
+    }
+  }
+
+  toggleHeroAutoPlay(event: Event): void {
+    event.stopPropagation();
+    this.heroAutoPlay = !this.heroAutoPlay;
+    if (this.heroAutoPlay) {
+      this.startHeroAutoPlay();
+    } else {
+      this.stopHeroAutoPlay();
+    }
+  }
+
+  selectBannerGame(slug: string): void {
+    const matched = this.games.find(g => g.slug === slug);
+    if (matched) {
+      this.selectedGameId = matched.id;
+      this.selectedFacetTerms = [];
+      this.facetSearchKeyword = '';
+      this.showResourceDrawer = true;
+      this.currentPage = 0;
+      this.loadResourceFacets();
+      this.loadProducts();
+    }
+    const el = document.getElementById('products-section');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth' });
+    }
+  }
+
+  getDisplayedProducts(): ProductResponse[] {
+    if (!this.onlySaleProducts) return this.products;
+    return this.products.filter(p => !!p.salePrice && p.salePrice < p.price);
+  }
+
+  getActiveResourceFilterCount(): number {
+    let count = this.selectedFacetTerms.length;
+    if (this.resourceTermsInput.trim()) count += 1;
+    if (this.minGems) count += 1;
+    return count;
+  }
+
   filterGames(): void {
     let result = [...this.games];
+
+    if (this.onlyGachaGames) {
+      result = result.filter(g => this.gachaSlugs.has(g.slug));
+    }
 
     if (this.gameSearchKeyword.trim()) {
       const kw = this.gameSearchKeyword.toLowerCase().trim();
@@ -1419,10 +2400,14 @@ export class HomeComponent implements OnInit {
   selectGame(gameId: number): void {
     if (this.selectedGameId === gameId) {
       this.selectedGameId = undefined; // toggle off
+      this.showResourceDrawer = false;
     } else {
       this.selectedGameId = gameId;
+      this.showResourceDrawer = true;
     }
     this.selectedFacetTerms = [];
+    this.facetSearchKeyword = '';
+    this.minGems = undefined;
     this.currentPage = 0;
     this.loadResourceFacets();
     this.loadProducts();
@@ -1436,7 +2421,10 @@ export class HomeComponent implements OnInit {
 
   clearGameFilter(): void {
     this.selectedGameId = undefined;
+    this.showResourceDrawer = false;
     this.selectedFacetTerms = [];
+    this.facetSearchKeyword = '';
+    this.minGems = undefined;
     this.currentPage = 0;
     this.loadResourceFacets();
     this.loadProducts();
@@ -1452,6 +2440,10 @@ export class HomeComponent implements OnInit {
     if (idx >= 0) {
       this.selectedFacetTerms.splice(idx, 1);
     } else {
+      if (this.selectedFacetTerms.length >= this.maxFacetSelections) {
+        this.toast.info(`Bạn chỉ có thể chọn tối đa ${this.maxFacetSelections} nhân vật / vũ khí cùng lúc.`);
+        return;
+      }
       this.selectedFacetTerms.push(term);
     }
     this.currentPage = 0;
@@ -1468,6 +2460,7 @@ export class HomeComponent implements OnInit {
 
   clearResourceFilters(): void {
     this.resourceTermsInput = '';
+    this.facetSearchKeyword = '';
     this.selectedFacetTerms = [];
     this.minGems = undefined;
     this.currentPage = 0;
@@ -1508,11 +2501,14 @@ export class HomeComponent implements OnInit {
 
   resetAllFilters(): void {
     this.selectedGameId = undefined;
+    this.showResourceDrawer = false;
     this.selectedCategoryId = undefined;
     this.productKeyword = '';
     this.resourceTermsInput = '';
+    this.facetSearchKeyword = '';
     this.selectedFacetTerms = [];
     this.minGems = undefined;
+    this.onlySaleProducts = false;
     this.productSort = 'latest';
     this.currentPage = 0;
     this.loadResourceFacets();

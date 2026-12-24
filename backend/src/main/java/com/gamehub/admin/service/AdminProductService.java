@@ -73,8 +73,7 @@ public class AdminProductService {
         return PageResponse.from(products.map(p -> ProductResponse.from(
                 p,
                 resourceMap.get(p.getProductId()),
-                imageMap.get(p.getProductId()),
-                null, 0L, 0L)));
+                imageMap.get(p.getProductId()))));
     }
 
     @Transactional
@@ -160,7 +159,7 @@ public class AdminProductService {
         List<ProductResourceDto> savedResources = (request.resources() != null)
                 ? replaceProductResources(saved, request.resources())
                 : productResourceHelper.loadResourcesForProduct(saved.getProductId());
-        return ProductResponse.from(saved, savedResources, loadImagesForProduct(saved.getProductId()), null, 0L, 0L);
+        return ProductResponse.from(saved, savedResources, loadImagesForProduct(saved.getProductId()));
     }
 
     @Transactional
@@ -173,8 +172,7 @@ public class AdminProductService {
         return ProductResponse.from(
                 saved,
                 productResourceHelper.loadResourcesForProduct(saved.getProductId()),
-                loadImagesForProduct(saved.getProductId()),
-                null, 0L, 0L);
+                loadImagesForProduct(saved.getProductId()));
     }
 
     private List<ProductImageDto> loadImagesForProduct(Long productId) {

@@ -62,7 +62,27 @@ import { ProductResponse } from '../../core/models/product.model';
             </div>
 
             <div class="sort-wrap">
-              <span class="sort-label">Sắp xếp:</span>
+              <label class="wg-switch purple">
+                <input type="checkbox" [(ngModel)]="onlyGacha" (ngModelChange)="applyFilters()" />
+                <span class="wg-switch-track"><span class="wg-switch-thumb"></span></span>
+                <span>✨ Chỉ Game Gacha</span>
+              </label>
+
+              <button
+                type="button"
+                class="games-filter-toggle-btn"
+                [class.active]="showFilterPanel"
+                (click)="showFilterPanel = !showFilterPanel">
+                <span>🎛️ Bộ lọc nâng cao</span>
+                <span class="wg-chevron" [class.rotated]="showFilterPanel">▾</span>
+              </button>
+
+              <div class="g-view-toggle">
+                <span class="gvt-slider" [class.list-pos]="viewMode === 'list'"></span>
+                <button type="button" class="gvt-btn" [class.active]="viewMode === 'grid'" (click)="viewMode = 'grid'">⊞ Lưới</button>
+                <button type="button" class="gvt-btn" [class.active]="viewMode === 'list'" (click)="viewMode = 'list'">☰ Danh sách</button>
+              </div>
+
               <select [(ngModel)]="sortBy" (change)="applyFilters()" class="select-pill">
                 <option value="DEFAULT">Mặc định</option>
                 <option value="NAME_ASC">Tên: A - Z</option>
@@ -72,8 +92,10 @@ import { ProductResponse } from '../../core/models/product.model';
           </div>
         </section>
 
-        <!-- Classification / Filter Panel (Database-driven) -->
-        <section class="filter-panel">
+        <!-- Collapsible Classification / Filter Panel (Database-driven) -->
+        <div class="wg-collapse" [class.open]="showFilterPanel">
+          <div class="wg-collapse-inner">
+            <section class="filter-panel">
           <!-- Category Classification (product_categories) -->
           <div class="filter-group" *ngIf="categories.length > 0">
             <div class="filter-group-label">🗂️ Danh mục sản phẩm</div>
@@ -184,6 +206,8 @@ import { ProductResponse } from '../../core/models/product.model';
             </div>
           </div>
         </section>
+          </div>
+        </div>
 
         <!-- Result Summary Bar -->
         <div class="result-bar">
@@ -215,8 +239,8 @@ import { ProductResponse } from '../../core/models/product.model';
           </button>
         </div>
 
-        <!-- Games Grid -->
-        <div *ngIf="!loading && filteredGames.length > 0" class="all-games-grid">
+        <!-- Games Grid / List -->
+        <div *ngIf="!loading && filteredGames.length > 0" class="all-games-grid" [class.list-view]="viewMode === 'list'">
           <article
             *ngFor="let g of filteredGames"
             class="game-catalog-card"
@@ -637,6 +661,84 @@ import { ProductResponse } from '../../core/models/product.model';
       margin-bottom: 18px;
     }
 
+    .games-filter-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: var(--wg-radius-pill);
+      border: 1.5px solid var(--wg-border-input);
+      background: var(--wg-card-bg);
+      color: var(--wg-ink-2);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+    .games-filter-toggle-btn:hover {
+      border-color: var(--wg-blue);
+      color: var(--wg-blue);
+    }
+    .games-filter-toggle-btn.active {
+      background: var(--wg-gradient-blue);
+      border-color: transparent;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(22, 104, 255, 0.3);
+    }
+    .g-view-toggle {
+      position: relative;
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 3px;
+      border-radius: var(--wg-radius-pill);
+      background: var(--wg-chip-bg);
+      border: 1px solid var(--wg-border-input);
+    }
+    .gvt-slider {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      height: calc(100% - 6px);
+      border-radius: var(--wg-radius-pill);
+      background: var(--wg-gradient-blue);
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .gvt-slider.list-pos {
+      transform: translateX(100%);
+    }
+    .gvt-btn {
+      position: relative;
+      z-index: 1;
+      border: none;
+      background: transparent;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--wg-ink-2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .gvt-btn.active {
+      color: #ffffff;
+    }
+    .all-games-grid.list-view {
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 680px) {
+      .all-games-grid.list-view .game-catalog-card {
+        flex-direction: row;
+        align-items: stretch;
+      }
+      .all-games-grid.list-view .card-thumb {
+        width: 220px;
+        flex-shrink: 0;
+        aspect-ratio: auto;
+        min-height: 150px;
+      }
+    }
+
     @media (max-width: 640px) {
       .games-hero {
         padding: 20px 16px;
@@ -672,10 +774,23 @@ export class GamesComponent implements OnInit {
   selectedType = 'ALL';
   selectedPlatform = 'ALL';
   selectedAlpha = 'ALL';
+  onlyGacha = false;
+  showFilterPanel = true;
+  viewMode: 'grid' | 'list' = 'grid';
   loading = false;
 
+  private readonly gachaSlugs = new Set([
+    'genshin-impact',
+    'wuthering-waves',
+    'honkai-star-rail',
+    'zenless-zone-zero',
+    'fate-grand-order',
+    'arknights',
+    'azur-lane'
+  ]);
+
   alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=600&auto=format&fit=crop&q=80';
+  defaultCover = '/images/games/wuthering-waves.png';
 
   constructor(
     private gameService: GameApiService,
@@ -903,6 +1018,7 @@ export class GamesComponent implements OnInit {
   hasActiveFilters(): boolean {
     return (
       this.searchKeyword.trim().length > 0 ||
+      this.onlyGacha ||
       this.selectedPublisher !== 'ALL' ||
       this.selectedCategoryId !== undefined ||
       this.selectedType !== 'ALL' ||
@@ -914,6 +1030,7 @@ export class GamesComponent implements OnInit {
 
   resetFilters(): void {
     this.searchKeyword = '';
+    this.onlyGacha = false;
     this.selectedPublisher = 'ALL';
     this.selectedCategoryId = undefined;
     this.selectedType = 'ALL';
@@ -925,6 +1042,10 @@ export class GamesComponent implements OnInit {
 
   applyFilters(): void {
     let result = [...this.games];
+
+    if (this.onlyGacha) {
+      result = result.filter(g => this.gachaSlugs.has(g.slug));
+    }
 
     const kw = this.searchKeyword.trim().toLowerCase();
     if (kw) {

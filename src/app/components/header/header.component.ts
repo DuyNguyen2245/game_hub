@@ -26,24 +26,15 @@ import { AuthApiService } from '../../core/services/auth-api.service';
           <span class="badge-hub">GameHub</span>
         </a>
 
-        <!-- Desktop Search Bar -->
-        <div class="search-box desktop-only">
-          <span class="search-icon">🔍</span>
-          <input 
-            type="text" 
-            [(ngModel)]="searchKeyword" 
-            (keyup.enter)="onSearch()" 
-            placeholder="Tìm kiếm game, tài khoản, SKU..." 
-            class="search-input" />
-          <button *ngIf="searchKeyword" type="button" class="btn-clear" (click)="clearSearch()">✕</button>
-        </div>
-
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
           <a routerLink="/games" routerLinkActive="active" class="nav-item" (click)="scrollToTopOnly()">Danh mục game</a>
           <a href="javascript:void(0)" class="nav-item" (click)="openOrders.emit()">
             <span class="nav-icon-badge">📦</span> Đơn hàng
+          </a>
+          <a href="javascript:void(0)" class="nav-item" (click)="openSupport.emit()">
+            <span class="nav-icon-badge">💬</span> Hỗ trợ
           </a>
           <a *ngIf="authService.isStaff()" href="javascript:void(0)" class="nav-item" (click)="goToAdmin()">
             <span class="nav-icon-badge">🛡️</span> Quản trị
@@ -52,9 +43,19 @@ import { AuthApiService } from '../../core/services/auth-api.service';
 
         <!-- Actions: Auth & Cart -->
         <div class="header-actions">
-          <!-- Mobile Search Trigger -->
-          <button type="button" class="btn-icon mobile-only" (click)="showMobileSearch = true" aria-label="Tìm kiếm">
-            🔍
+          <!-- Theme Toggle Switch (Light / Dark Gacha Mode) -->
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            [class.is-dark]="isDarkMode"
+            (click)="toggleDarkMode()"
+            [title]="isDarkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối Gacha Neon'"
+            aria-label="Chuyển giao diện Sáng/Tối">
+            <span class="theme-track">
+              <span class="theme-icon sun">☀️</span>
+              <span class="theme-icon moon">🌙</span>
+              <span class="theme-thumb"></span>
+            </span>
           </button>
 
           <!-- CART PILL BUTTON -->
@@ -117,20 +118,6 @@ import { AuthApiService } from '../../core/services/auth-api.service';
       </div>
     </header>
 
-    <!-- Mobile Search Overlay -->
-    <div *ngIf="showMobileSearch" class="mobile-search-overlay" (click)="showMobileSearch = false">
-      <div class="mobile-search-bar" (click)="$event.stopPropagation()">
-        <span class="search-icon">🔍</span>
-        <input 
-          type="text" 
-          [(ngModel)]="searchKeyword" 
-          (keyup.enter)="onSearch(); showMobileSearch = false" 
-          placeholder="Nhập tên game bạn muốn tìm..."
-          autofocus />
-        <button type="button" class="btn-clear" (click)="showMobileSearch = false">✕</button>
-      </div>
-    </div>
-
     <!-- Mobile Drawer Menu -->
     <div *ngIf="showMobileMenu" class="mobile-drawer-overlay" (click)="closeMobileMenu()">
       <div class="mobile-drawer" (click)="$event.stopPropagation()">
@@ -179,6 +166,9 @@ import { AuthApiService } from '../../core/services/auth-api.service';
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openOrders.emit(); closeMobileMenu()">
             <span>📦</span> Lịch sử đơn hàng
+          </a>
+          <a href="javascript:void(0)" class="drawer-link" (click)="openSupport.emit(); closeMobileMenu()">
+            <span>💬</span> Gửi liên hệ hỗ trợ
           </a>
           <a *ngIf="authService.isStaff()" href="javascript:void(0)" class="drawer-link" (click)="goToAdmin(); closeMobileMenu()">
             <span>🛡️</span> Quản trị hệ thống
@@ -305,7 +295,56 @@ import { AuthApiService } from '../../core/services/auth-api.service';
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+    }
+    .theme-toggle-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .theme-track {
+      position: relative;
+      width: 56px;
+      height: 30px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+      border: 1.5px solid #93c5fd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      transition: all 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .theme-toggle-btn.is-dark .theme-track {
+      background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+      border-color: #6366f1;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.45);
+    }
+    .theme-icon {
+      font-size: 13px;
+      line-height: 1;
+      z-index: 1;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .theme-toggle-btn.is-dark .theme-icon.sun { opacity: 0.45; transform: scale(0.8); }
+    .theme-toggle-btn:not(.is-dark) .theme-icon.moon { opacity: 0.45; transform: scale(0.8); }
+    .theme-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+    }
+    .theme-toggle-btn.is-dark .theme-thumb {
+      transform: translateX(26px);
+      background: linear-gradient(135deg, #38bdf8 0%, #a855f7 100%);
     }
     .wg-cart-pill {
       display: inline-flex;
@@ -645,17 +684,35 @@ export class HeaderComponent {
   @Output() openCart = new EventEmitter<void>();
   @Output() openRecharge = new EventEmitter<void>();
   @Output() openOrders = new EventEmitter<void>();
+  @Output() openSupport = new EventEmitter<void>();
 
   searchKeyword = '';
   showUserDropdown = false;
   showMobileMenu = false;
   showMobileSearch = false;
+  isDarkMode = false;
 
   constructor(
     public cartService: CartService,
     public authService: AuthApiService,
     private router: Router
-  ) {}
+  ) {
+    const savedTheme = localStorage.getItem('wg_theme_mode');
+    this.isDarkMode = savedTheme === 'dark';
+    this.applyTheme();
+  }
+
+  toggleDarkMode(): void {
+    this.isDarkMode = !this.isDarkMode;
+    localStorage.setItem('wg_theme_mode', this.isDarkMode ? 'dark' : 'light');
+    this.applyTheme();
+  }
+
+  private applyTheme(): void {
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('wg-dark', this.isDarkMode);
+    }
+  }
 
   goToProfile(): void {
     this.router.navigate(['/profile']);
@@ -701,10 +758,6 @@ export class HeaderComponent {
 
   scrollToTopOnly(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  openSupport(): void {
-    window.open('https://m.me/wibugem', '_blank');
   }
 
   logout(): void {

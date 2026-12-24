@@ -20,6 +20,9 @@ public interface UserRepository
 
     // Kiểm tra email đã được sử dụng chưa
     boolean existsByEmailIgnoreCase(String email);
+
+    // Kiểm tra email trùng với user khác
+    boolean existsByEmailIgnoreCaseAndUserIdNot(String email, Long userId);
     
     // check sđt
     boolean existsByPhone(String phone);

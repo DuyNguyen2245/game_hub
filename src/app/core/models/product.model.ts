@@ -53,9 +53,6 @@ export interface ProductResponse {
   category: ProductCategorySummary;
   resources?: ProductResourceItem[];
   images?: ProductImageItem[];
-  averageRating?: number | null;
-  reviewCount?: number;
-  favoriteCount?: number;
   createdAt?: string;
   updatedAt?: string;
 }
