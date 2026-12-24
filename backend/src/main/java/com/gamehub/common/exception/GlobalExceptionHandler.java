@@ -89,13 +89,13 @@ public class GlobalExceptionHandler {
 
     // ── CONFLICT ─────────────────────────────────────────────────────────────────
 
-    /** Lỗi trùng dữ liệu trong database (unique constraint) */
+    /** Lỗi trùng dữ liệu (unique constraint) */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>> handleDataIntegrityException(
             DataIntegrityViolationException ex) {
 
         return ResponseEntity
-                .ok(ApiResponse.error("Dữ liệu đã tồn tại hoặc vi phạm ràng buộc database"));
+                .ok(ApiResponse.error("Dữ liệu đã tồn tại hoặc không hợp lệ. Vui lòng kiểm tra lại."));
     }
 
     // ── GENERAL ERROR ─────────────────────────────────────────────────────────────
@@ -106,7 +106,7 @@ public class GlobalExceptionHandler {
         ex.printStackTrace();
 
         return ResponseEntity
-                .ok(ApiResponse.error("Đã xảy ra lỗi: " + (ex.getMessage() != null ? ex.getMessage() : "Lỗi hệ thống")));
+                .ok(ApiResponse.error("Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau."));
     }
 }
 

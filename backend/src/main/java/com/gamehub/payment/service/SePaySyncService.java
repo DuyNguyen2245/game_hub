@@ -43,7 +43,7 @@ public class SePaySyncService {
                 : (sepayApiKey != null ? sepayApiKey.trim() : "");
 
         if (token.isBlank()) {
-            throw new IllegalArgumentException("Chưa cấu hình SEPAY_API_TOKEN (lấy trong my.sepay.vn -> Cấu hình API) ở application.yml.");
+            throw new IllegalArgumentException("Hệ thống đối soát tự động chưa được cấu hình. Vui lòng liên hệ quản trị viên.");
         }
 
         String url = "https://my.sepay.vn/userapi/transactions/list?account_number="

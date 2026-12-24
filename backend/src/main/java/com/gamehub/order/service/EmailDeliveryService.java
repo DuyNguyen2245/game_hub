@@ -79,7 +79,7 @@ public class EmailDeliveryService {
         } catch (MessagingException | RuntimeException e) {
             log.error("Gửi email bàn giao đơn {} thất bại: {}", order.orderCode(), e.getMessage());
             if (throwOnError) {
-                throw new IllegalArgumentException("Gửi email thất bại: " + e.getMessage());
+                throw new IllegalArgumentException("Gửi email thất bại. Vui lòng thử lại sau.");
             }
         }
     }

@@ -69,7 +69,7 @@ public class UserService {
         }
 
         if (request.newPassword().getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new IllegalArgumentException("Mật khẩu mới quá dài đối với bộ mã hóa BCrypt.");
+            throw new IllegalArgumentException("Mật khẩu mới quá dài, vui lòng chọn mật khẩu ngắn hơn.");
         }
 
         user.setPasswordHash(passwordEncoder.encode(request.newPassword()));

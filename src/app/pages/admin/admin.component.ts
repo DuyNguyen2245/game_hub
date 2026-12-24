@@ -2195,7 +2195,7 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                     </td>
                   </tr>
                   <tr *ngIf="coupons.length === 0">
-                    <td colspan="7" class="empty-hint">Chưa có mã giảm giá nào trong database. Bấm "+ Tạo mã giảm giá mới" để thêm!</td>
+                    <td colspan="7" class="empty-hint">Chưa có mã giảm giá nào. Bấm "+ Tạo mã giảm giá mới" để thêm!</td>
                   </tr>
                 </tbody>
               </table>
@@ -2365,31 +2365,24 @@ type AdminTableKey = 'games' | 'categories' | 'orders' | 'users' | 'stock';
                   <div class="sys-status-list">
                     <div class="sys-status-item">
                       <span class="status-dot online"></span>
-                      <span>Angular Frontend (localhost:4200)</span>
+                      <span>Cổng cửa hàng trực tuyến</span>
                       <span class="status-label ok">ONLINE</span>
                     </div>
                     <div class="sys-status-item">
                       <span class="status-dot" [class.online]="backendOnline" [class.offline]="!backendOnline"></span>
-                      <span>Spring Boot API (localhost:8088)</span>
+                      <span>Dịch vụ xử lý đơn hàng</span>
                       <span class="status-label" [class.ok]="backendOnline" [class.warn]="!backendOnline">
                         {{ backendOnline ? 'ONLINE' : 'OFFLINE' }}
                       </span>
                     </div>
                     <div class="sys-status-item">
                       <span class="status-dot online"></span>
-                      <span>MySQL 8 Database</span>
-                      <span class="status-label ok">{{ backendOnline ? 'CONNECTED' : 'CHECK BACKEND' }}</span>
-                    </div>
-                    <div class="sys-status-item">
-                      <span class="status-dot online"></span>
-                      <span>VietQR Payment Gateway</span>
+                      <span>Cổng thanh toán VietQR</span>
                       <span class="status-label ok">READY</span>
                     </div>
                   </div>
                   <div class="sys-info">
                     <div>Phiên bản: <strong>GameHub v1.0.0</strong></div>
-                    <div>Framework: <strong>Angular 18 (Standalone)</strong></div>
-                    <div>Build mode: <strong>Development / Hot Reload</strong></div>
                   </div>
                 </div>
               </div>

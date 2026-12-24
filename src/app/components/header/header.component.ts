@@ -7,6 +7,7 @@ import { CartService } from '../../core/services/cart.service';
 import { AuthApiService } from '../../core/services/auth-api.service';
 import { GameApiService } from '../../core/services/game-api.service';
 import { GameResponse } from '../../core/models/catalog.model';
+import { getGameCoverFallback, resolveGameCoverUrl } from '../../core/utils/gacha-visual-catalog.util';
 
 @Component({
   selector: 'app-header',
@@ -15,8 +16,8 @@ import { GameResponse } from '../../core/models/catalog.model';
   template: `
     <header class="wg-header">
       <div class="wg-container header-container">
-        <!-- Mobile Left: Hamburger -->
-        <button type="button" class="btn-menu mobile-only" (click)="toggleMobileMenu()" aria-label="Menu">
+        <!-- Left: Drawer Menu Button -->
+        <button type="button" class="btn-menu" (click)="toggleMobileMenu()" aria-label="Menu">
           <span class="hamburger-bar"></span>
           <span class="hamburger-bar"></span>
           <span class="hamburger-bar"></span>
@@ -28,6 +29,60 @@ import { GameResponse } from '../../core/models/catalog.model';
           <span class="wibu">WIBU</span><span class="gem">GEM</span>
           <span class="badge-hub">GameHub</span>
         </a>
+
+        <!-- Desktop Search Bar with Live Game Suggestions -->
+        <div class="search-box desktop-only">
+          <span class="search-icon">🔍</span>
+          <input
+            type="text"
+            [(ngModel)]="searchKeyword"
+            (ngModelChange)="onSearchInput()"
+            (focus)="onSearchFocus()"
+            (keydown)="onSearchKeydown($event)"
+            placeholder="Tìm kiếm game, tài khoản, SKU..."
+            class="search-input"
+            role="combobox"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="showSuggestions"
+            aria-label="Tìm kiếm game, tài khoản, SKU" />
+          <button *ngIf="searchKeyword" type="button" class="btn-clear" (click)="clearSearch()" aria-label="Xóa từ khóa">✕</button>
+
+          <!-- Live Game Suggestions Dropdown -->
+          <div *ngIf="showSuggestions && searchKeyword.trim()" class="search-suggestions" role="listbox">
+            <ng-container *ngIf="filteredGames.length > 0; else noGameMatch">
+              <div class="suggestions-label">Gợi ý tựa game</div>
+              <button
+                type="button"
+                *ngFor="let g of filteredGames; let i = index"
+                class="suggestion-item"
+                [class.active]="i === activeSuggestionIndex"
+                role="option"
+                [attr.aria-selected]="i === activeSuggestionIndex"
+                (mousedown)="$event.preventDefault(); selectSuggestedGame(g)">
+                <img
+                  [src]="getGameCover(g)"
+                  [alt]="g.name"
+                  referrerpolicy="no-referrer"
+                  class="suggestion-thumb"
+                  (error)="onThumbError($event, g.slug)" />
+                <div class="suggestion-info">
+                  <span class="suggestion-name">{{ g.name }}</span>
+                  <span class="suggestion-sub">{{ g.publisher || 'GameHub' }}</span>
+                </div>
+                <span class="suggestion-arrow">→</span>
+              </button>
+            </ng-container>
+            <ng-template #noGameMatch>
+              <div class="suggestions-empty">Không tìm thấy tựa game khớp "{{ searchKeyword.trim() }}"</div>
+            </ng-template>
+            <button
+              type="button"
+              class="suggestion-search-all"
+              (mousedown)="$event.preventDefault(); onSearch()">
+              🔍 Tìm tất cả sản phẩm với "<strong>{{ searchKeyword.trim() }}</strong>"
+            </button>
+          </div>
+        </div>
 
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
@@ -126,18 +181,24 @@ import { GameResponse } from '../../core/models/catalog.model';
       <div class="mobile-drawer" (click)="$event.stopPropagation()">
         <div class="drawer-head">
           <div class="brand-logo">
+            <span class="logo-icon">⭐</span>
             <span class="wibu">WIBU</span><span class="gem">GEM</span>
+            <span class="badge-hub">GameHub</span>
           </div>
-          <button type="button" class="btn-close" (click)="closeMobileMenu()">✕</button>
+          <button type="button" class="btn-close" (click)="closeMobileMenu()" aria-label="Đóng menu">✕</button>
         </div>
 
         <!-- User Card in Drawer -->
         <div class="drawer-user-card">
           <ng-container *ngIf="authService.currentUser$ | async as user; else guestDrawer">
-            <div class="drawer-avatar">{{ getInitials(user.fullName) }}</div>
-            <div class="drawer-user-info">
-              <strong>{{ user.fullName }}</strong>
-              <span class="wallet-badge">{{ user.email }}</span>
+            <div class="drawer-user-row">
+              <img *ngIf="user.avatarUrl" [src]="user.avatarUrl" [alt]="user.fullName" class="drawer-avatar-img" (error)="user.avatarUrl = undefined" />
+              <div *ngIf="!user.avatarUrl" class="drawer-avatar">{{ getInitials(user.fullName) }}</div>
+              <div class="drawer-user-info">
+                <strong class="drawer-user-name">{{ user.fullName }}</strong>
+                <span class="drawer-user-email">{{ user.email }}</span>
+                <span class="drawer-role-pill">{{ user.roles[0] || 'CUSTOMER' }}</span>
+              </div>
             </div>
           </ng-container>
           <ng-template #guestDrawer>
@@ -155,30 +216,34 @@ import { GameResponse } from '../../core/models/catalog.model';
 
         <!-- Drawer Navigation -->
         <div class="drawer-links">
-          <a routerLink="/" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
-            <span>🏠</span> Trang chủ
+          <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
+            <span class="drawer-icon">🏠</span><span>Trang chủ</span>
           </a>
-          <a routerLink="/games" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
-            <span>🎮</span> Danh mục game
+          <a routerLink="/games" routerLinkActive="active" class="drawer-link" (click)="closeMobileMenu(); scrollToTopOnly()">
+            <span class="drawer-icon">🎮</span><span>Danh mục game</span>
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openCart.emit(); closeMobileMenu()">
-            <span>🛒</span> Giỏ hàng
+            <span class="drawer-icon">🛒</span><span>Giỏ hàng</span>
+            <span *ngIf="cartService.getItemCount() > 0" class="drawer-badge">{{ cartService.getItemCount() }}</span>
           </a>
           <a *ngIf="authService.currentUser$ | async" href="javascript:void(0)" class="drawer-link" (click)="goToProfile(); closeMobileMenu()">
-            <span>👤</span> Thông tin cá nhân
+            <span class="drawer-icon">👤</span><span>Thông tin cá nhân</span>
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openOrders.emit(); closeMobileMenu()">
-            <span>📦</span> Lịch sử đơn hàng
+            <span class="drawer-icon">📦</span><span>Lịch sử đơn hàng</span>
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openSupport.emit(); closeMobileMenu()">
-            <span>💬</span> Gửi liên hệ hỗ trợ
+            <span class="drawer-icon">💬</span><span>Gửi liên hệ hỗ trợ</span>
           </a>
           <a *ngIf="authService.isStaff()" href="javascript:void(0)" class="drawer-link" (click)="goToAdmin(); closeMobileMenu()">
-            <span>🛡️</span> Quản trị hệ thống
+            <span class="drawer-icon">🛡️</span><span>Quản trị hệ thống</span>
           </a>
-          <a *ngIf="authService.currentUser$ | async" href="javascript:void(0)" class="drawer-link text-danger" (click)="logout(); closeMobileMenu()">
-            <span>🚪</span> Đăng xuất
-          </a>
+          <ng-container *ngIf="authService.currentUser$ | async">
+            <div class="drawer-divider"></div>
+            <a href="javascript:void(0)" class="drawer-link drawer-logout text-danger" (click)="logout(); closeMobileMenu()">
+              <span class="drawer-icon">🚪</span><span>Đăng xuất</span>
+            </a>
+          </ng-container>
         </div>
       </div>
     </div>
@@ -605,24 +670,13 @@ import { GameResponse } from '../../core/models/catalog.model';
       color: var(--wg-danger) !important;
     }
 
-    /* Mobile Responsive Classes */
-    .mobile-only {
-      display: none;
-    }
-    @media (max-width: 900px) {
-      .desktop-only {
-        display: none !important;
-      }
-      .mobile-only {
-        display: flex !important;
-      }
-    }
     .btn-menu {
       width: 36px;
       height: 36px;
+      flex-shrink: 0;
       border-radius: var(--wg-radius-sm);
       border: 1px solid var(--wg-border);
-      background: #ffffff;
+      background: var(--wg-card-bg);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -635,6 +689,19 @@ import { GameResponse } from '../../core/models/catalog.model';
       height: 2px;
       background: var(--wg-ink);
       border-radius: 2px;
+    }
+
+    /* Mobile Responsive Classes */
+    .mobile-only {
+      display: none;
+    }
+    @media (max-width: 900px) {
+      .desktop-only {
+        display: none !important;
+      }
+      .mobile-only {
+        display: flex !important;
+      }
     }
 
     /* Mobile Drawer */
@@ -657,8 +724,9 @@ import { GameResponse } from '../../core/models/catalog.model';
       width: min(320px, 85vw);
       height: 100vh;
       height: 100dvh;
-      background-color: #ffffff !important;
-      box-shadow: 10px 0 35px rgba(0, 0, 0, 0.25);
+      background-color: var(--wg-card-bg);
+      border-right: 1px solid var(--wg-border);
+      box-shadow: 12px 0 36px rgba(0, 0, 0, 0.35);
       display: flex;
       flex-direction: column;
       overflow-y: auto;
@@ -674,8 +742,8 @@ import { GameResponse } from '../../core/models/catalog.model';
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 18px 20px;
-      background: #ffffff !important;
+      padding: 16px 18px;
+      background: var(--wg-card-bg);
       border-bottom: 1px solid var(--wg-border);
       flex-shrink: 0;
     }
@@ -684,24 +752,84 @@ import { GameResponse } from '../../core/models/catalog.model';
       height: 32px;
       border-radius: 50%;
       border: 1px solid var(--wg-border);
-      background: #ffffff;
+      background: var(--wg-chip-bg);
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 14px;
+      font-size: 13px;
       color: var(--wg-ink-2);
       transition: var(--wg-transition);
     }
     .btn-close:hover {
-      background: #f1f5f9;
+      background: var(--wg-chip-hover);
       color: var(--wg-ink);
     }
     .drawer-user-card {
-      padding: 16px 20px;
+      padding: 16px 18px;
       background: var(--wg-blue-surface);
       border-bottom: 1px solid var(--wg-border);
       flex-shrink: 0;
+    }
+    .drawer-user-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .drawer-avatar,
+    .drawer-avatar-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .drawer-avatar {
+      background: var(--wg-gradient-blue);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      box-shadow: 0 4px 12px rgba(22, 104, 255, 0.3);
+    }
+    .drawer-avatar-img {
+      object-fit: cover;
+      border: 2px solid var(--wg-blue-border);
+    }
+    .drawer-user-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .drawer-user-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--wg-ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-user-email {
+      font-size: 12px;
+      color: var(--wg-ink-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .drawer-role-pill {
+      align-self: flex-start;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: var(--wg-blue-soft);
+      color: var(--wg-blue);
+      border: 1px solid var(--wg-blue-border);
     }
     .greeting-text {
       font-size: 13px;
@@ -715,8 +843,9 @@ import { GameResponse } from '../../core/models/catalog.model';
     .drawer-links {
       display: flex;
       flex-direction: column;
+      gap: 4px;
       padding: 12px;
-      background-color: #ffffff !important;
+      background-color: var(--wg-card-bg);
       flex: 1;
       overflow-y: auto;
     }
@@ -724,16 +853,46 @@ import { GameResponse } from '../../core/models/catalog.model';
       display: flex;
       align-items: center;
       gap: 12px;
-      padding: 12px 14px;
+      padding: 11px 14px;
       font-size: 14px;
       font-weight: 600;
       color: var(--wg-ink-2);
       border-radius: var(--wg-radius-sm);
       transition: var(--wg-transition);
     }
-    .drawer-link:hover {
+    .drawer-icon {
+      width: 22px;
+      text-align: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .drawer-badge {
+      margin-left: auto;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--wg-blue);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .drawer-link:hover,
+    .drawer-link.active {
       background: var(--wg-blue-soft);
       color: var(--wg-blue);
+    }
+    .drawer-divider {
+      height: 1px;
+      background: var(--wg-border);
+      margin: 6px 8px;
+    }
+    .drawer-logout:hover {
+      background: rgba(239, 68, 68, 0.12);
+      color: var(--wg-danger);
     }
   `]
 })
@@ -756,7 +915,6 @@ export class HeaderComponent implements OnInit {
 
   showUserDropdown = false;
   showMobileMenu = false;
-  showMobileSearch = false;
   isDarkMode = false;
 
   constructor(
@@ -875,10 +1033,15 @@ export class HeaderComponent implements OnInit {
     this.selectGameEvent.emit(game);
   }
 
-  onThumbError(event: Event): void {
+  getGameCover(game: GameResponse): string {
+    return resolveGameCoverUrl(game.slug, game.coverUrl, this.defaultCover);
+  }
+
+  onThumbError(event: Event, slug?: string): void {
     const img = event.target as HTMLImageElement;
-    if (img && img.src !== this.defaultCover) {
-      img.src = this.defaultCover;
+    const fallback = getGameCoverFallback(slug, this.defaultCover);
+    if (img && img.src !== fallback && !img.src.endsWith(fallback)) {
+      img.src = fallback;
     }
   }
 

@@ -170,7 +170,7 @@ public class InventoryService {
                 .findByProduct_ProductIdAndInventoryStatusOrderByCreatedAtAsc(productId, "AVAILABLE", limit);
 
         if (available.size() < quantity) {
-            throw new IllegalArgumentException("Không đủ hàng trong kho cho sản phẩm ID " + productId);
+            throw new IllegalArgumentException("Không đủ hàng trong kho cho sản phẩm" );
         }
 
         for (ProductInventory item : available) {
