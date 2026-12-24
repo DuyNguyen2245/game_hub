@@ -72,7 +72,14 @@ public class TicketService {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by("createdAt").descending());
         Page<SupportTicket> tickets = ticketRepository.findByUser_UserId(user.getUserId(), pageable);
 
-        return PageResponse.from(tickets.map(t -> TicketResponse.from(t, null)));
+        return PageResponse.from(tickets.map(t -> {
+            List<TicketMessageResponse> msgs = messageRepository.findByTicket_TicketIdOrderByCreatedAtAsc(t.getTicketId())
+                    .stream()
+                    .filter(m -> !m.isInternal())
+                    .map(TicketMessageResponse::from)
+                    .toList();
+            return TicketResponse.from(t, msgs);
+        }));
     }
 
     @Transactional(readOnly = true)
@@ -126,7 +133,13 @@ public class TicketService {
     public PageResponse<TicketResponse> getAllTickets(String status, int page, int size) {
         Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50), Sort.by("createdAt").descending());
         Page<SupportTicket> tickets = ticketRepository.findAllByStatus(status, pageable);
-        return PageResponse.from(tickets.map(t -> TicketResponse.from(t, null)));
+        return PageResponse.from(tickets.map(t -> {
+            List<TicketMessageResponse> msgs = messageRepository.findByTicket_TicketIdOrderByCreatedAtAsc(t.getTicketId())
+                    .stream()
+                    .map(TicketMessageResponse::from)
+                    .toList();
+            return TicketResponse.from(t, msgs);
+        }));
     }
 
     @Transactional(readOnly = true)

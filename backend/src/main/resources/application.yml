@@ -19,10 +19,10 @@ spring:
       max-file-size: 5MB
       max-request-size: 5MB
   mail:
-    host: ${MAIL_HOST:}
+    host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
-    username: ${MAIL_USERNAME:}
-    password: ${MAIL_PASSWORD:}
+    username: ${MAIL_USERNAME:abe1111abo@gmail.com}
+    password: ${MAIL_PASSWORD:slqfmqwvomjcqfhn}
     properties:
       mail:
         smtp:
@@ -37,7 +37,7 @@ logging:
   level:
     org.hibernate.SQL: ${HIBERNATE_SQL_LOG:WARN}
 
-# ── JWT ──────────────────────────────────────────────────────────────────────
+
 # Thay JWT_SECRET bằng chuỗi ngẫu nhiên ≥ 32 ký tự trước khi deploy lên production.
 # Ví dụ tạo secret: openssl rand -base64 48
 app:

@@ -28,6 +28,9 @@ public class EmailDeliveryService {
     @Value("${spring.mail.username:}")
     private String mailUsername;
 
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
     public EmailDeliveryService(ObjectProvider<JavaMailSender> mailSenderProvider) {
         this.mailSenderProvider = mailSenderProvider;
     }
@@ -35,7 +38,8 @@ public class EmailDeliveryService {
     public boolean isConfigured() {
         return mailSenderProvider.getIfAvailable() != null
                 && mailHost != null && !mailHost.isBlank()
-                && mailUsername != null && !mailUsername.isBlank();
+                && mailUsername != null && !mailUsername.isBlank()
+                && mailPassword != null && !mailPassword.isBlank();
     }
 
     /**
@@ -51,7 +55,9 @@ public class EmailDeliveryService {
         }
 
         JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        if (mailSender == null || mailHost == null || mailHost.isBlank() || mailUsername == null || mailUsername.isBlank()) {
+        if (mailSender == null || mailHost == null || mailHost.isBlank()
+                || mailUsername == null || mailUsername.isBlank()
+                || mailPassword == null || mailPassword.isBlank()) {
             String msg = "Chưa cấu hình SMTP (MAIL_HOST, MAIL_USERNAME, MAIL_PASSWORD) nên chưa gửi được email tới " + recipientEmail;
             log.warn(msg);
             if (throwOnError) {
@@ -101,8 +107,9 @@ public class EmailDeliveryService {
             } else {
                 int idx = 1;
                 for (String sec : secrets) {
-                    sb.append("<div style='background: #ffffff; border: 1px dashed #94a3b8; border-radius: 6px; padding: 8px 10px; margin-top: 6px; font-family: monospace; font-size: 13px; color: #1d4ed8;'>");
-                    sb.append("<strong>#").append(idx++).append(":</strong> ").append(escapeHtml(sec));
+                    sb.append("<div style='background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; margin-top: 8px;'>");
+                    sb.append("<div style='font-size: 12px; font-weight: 700; color: #1668ff; margin-bottom: 6px;'>🔑 Tài khoản / Key #").append(idx++).append("</div>");
+                    sb.append(renderSecretRowsHtml(sec));
                     sb.append("</div>");
                 }
             }
@@ -112,6 +119,83 @@ public class EmailDeliveryService {
         sb.append("<p style='font-size: 12px; color: #64748b; margin-top: 16px;'>Lưu ý bảo mật: Nếu sản phẩm là tài khoản game, vui lòng đăng nhập và đổi mật khẩu / thông tin bảo mật ngay sau khi nhận.</p>");
         sb.append("</div></div>");
         return sb.toString();
+    }
+
+    private String renderSecretRowsHtml(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String cleaned = raw.trim().replaceFirst("(?i)^ENC:+", "").trim();
+        String[] parts;
+        if (cleaned.contains("//")) {
+            parts = cleaned.split("//");
+        } else if (cleaned.contains("|") || cleaned.contains("\n")) {
+            parts = cleaned.split("\\s*\\|\\s*|\\r?\\n");
+        } else {
+            parts = new String[]{cleaned};
+        }
+
+        StringBuilder table = new StringBuilder();
+        table.append("<table style='width: 100%; border-collapse: collapse; font-size: 13px;'>");
+        for (String p : parts) {
+            String seg = p.trim();
+            if (seg.isEmpty()) continue;
+
+            String label = "Thông tin";
+            String value = seg;
+
+            if (seg.matches("(?i)^(USER|USERNAME|TK|ACC|ACCOUNT)_.*")) {
+                label = "👤 Tài khoản";
+                value = seg.substring(seg.indexOf('_') + 1).trim();
+            } else if (seg.matches("(?i)^(PASS|PASSWORD|MK|PWD)_.*")) {
+                label = "🔑 Mật khẩu";
+                value = seg.substring(seg.indexOf('_') + 1).trim();
+            } else if (seg.matches("(?i)^(MAILPASS|EMAILPASS|MAIL_PASS)_.*")) {
+                label = "🔐 Mật khẩu Email";
+                value = seg.substring(seg.indexOf('_') + 1).trim();
+            } else if (seg.matches("(?i)^(MAIL|EMAIL)_.*")) {
+                label = "📧 Email liên kết";
+                value = seg.substring(seg.indexOf('_') + 1).trim();
+            } else if (seg.matches("(?i)^(KEY|CODE)_.*")) {
+                label = "🎟️ Mã kích hoạt";
+                value = seg.substring(seg.indexOf('_') + 1).trim();
+            } else {
+                int colonIdx = seg.indexOf(':');
+                if (colonIdx > 0 && colonIdx < 28) {
+                    String k = seg.substring(0, colonIdx).trim();
+                    String v = seg.substring(colonIdx + 1).trim();
+                    if (!v.isEmpty()) {
+                        label = mapLabel(k);
+                        value = v;
+                    }
+                }
+            }
+
+            table.append("<tr>")
+                 .append("<td style='padding: 5px 8px; color: #475569; font-weight: 600; width: 150px; border-bottom: 1px dashed #e2e8f0;'>")
+                 .append(escapeHtml(label))
+                 .append("</td>")
+                 .append("<td style='padding: 5px 8px; font-family: monospace; font-weight: 700; color: #0f172a; border-bottom: 1px dashed #e2e8f0;'>")
+                 .append(escapeHtml(value))
+                 .append("</td>")
+                 .append("</tr>");
+        }
+        table.append("</table>");
+        return table.toString();
+    }
+
+    private String mapLabel(String rawKey) {
+        return switch (rawKey.toLowerCase()) {
+            case "tk", "user", "username", "account", "riotid", "yostarmail" -> "👤 Tài khoản";
+            case "mk", "pass", "password" -> "🔑 Mật khẩu";
+            case "mk mail", "mail pass", "email pass" -> "🔐 Mật khẩu Email";
+            case "mail", "email" -> "📧 Email liên kết";
+            case "key", "code", "riotpin", "giftcardjp" -> "🎟️ Mã kích hoạt";
+            case "server" -> "🌐 Máy chủ";
+            case "region" -> "🌐 Khu vực";
+            case "drm", "redeem" -> "📌 Cách kích hoạt";
+            default -> rawKey;
+        };
     }
 
     private String escapeHtml(String s) {

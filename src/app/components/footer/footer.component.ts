@@ -107,7 +107,7 @@ import { AuthApiService } from '../../core/services/auth-api.service';
           <span class="tab-icon">👤</span>
           <span class="tab-text">{{ (authService.currentUser$ | async) ? 'Tài khoản' : 'Đăng nhập' }}</span>
         </a>
-        <a href="https://m.me/wibugem" target="_blank" class="tab-item">
+        <a href="javascript:void(0)" class="tab-item" (click)="openSupport.emit()">
           <span class="tab-icon">💬</span>
           <span class="tab-text">Hỗ trợ</span>
         </a>
@@ -306,6 +306,7 @@ export class FooterComponent {
   @Output() openRecharge = new EventEmitter<void>();
   @Output() openOrders = new EventEmitter<void>();
   @Output() openAuth = new EventEmitter<void>();
+  @Output() openSupport = new EventEmitter<void>();
 
   constructor(public authService: AuthApiService) {}
 

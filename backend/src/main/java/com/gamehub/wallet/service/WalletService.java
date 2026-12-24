@@ -159,6 +159,84 @@ public class WalletService {
     }
 
     @Transactional(readOnly = true)
+    public PageResponse<WalletTransactionResponse> getTransactionsByUserId(Long userId, int page, int size) {
+        Wallet wallet = walletRepository.findByUser_UserId(userId).orElse(null);
+        if (wallet == null) {
+            return PageResponse.from(Page.empty());
+        }
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50));
+        Page<WalletTransaction> txs = transactionRepository.findByWallet_WalletIdOrderByCreatedAtDesc(wallet.getWalletId(), pageable);
+        return PageResponse.from(txs.map(WalletTransactionResponse::from));
+    }
+
+    @Transactional
+    public WalletResponse adjustBalanceByAdmin(Long userId, String mode, BigDecimal amount, String adminEmail, String note) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Số tiền không hợp lệ.");
+        }
+
+        String normalizedMode = mode == null ? "" : mode.trim().toUpperCase();
+        Wallet wallet = getOrCreateWalletByUserId(userId);
+        BigDecimal currentBalance = wallet.getBalance() != null ? wallet.getBalance() : BigDecimal.ZERO;
+
+        BigDecimal newBalance;
+        BigDecimal txAmount;
+        String direction;
+
+        switch (normalizedMode) {
+            case "ADD" -> {
+                if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Số tiền cộng thêm phải lớn hơn 0.");
+                }
+                newBalance = currentBalance.add(amount);
+                txAmount = amount;
+                direction = "CREDIT";
+            }
+            case "SUBTRACT" -> {
+                if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+                    throw new IllegalArgumentException("Số tiền trừ đi phải lớn hơn 0.");
+                }
+                if (currentBalance.compareTo(amount) < 0) {
+                    throw new IllegalArgumentException("Số dư hiện tại không đủ để trừ số tiền này.");
+                }
+                newBalance = currentBalance.subtract(amount);
+                txAmount = amount;
+                direction = "DEBIT";
+            }
+            case "SET" -> {
+                newBalance = amount;
+                BigDecimal diff = newBalance.subtract(currentBalance);
+                if (diff.compareTo(BigDecimal.ZERO) == 0) {
+                    return new WalletResponse(wallet.getWalletId(), wallet.getUser().getUserId(), currentBalance, wallet.getUpdatedAt());
+                }
+                txAmount = diff.abs();
+                direction = diff.compareTo(BigDecimal.ZERO) > 0 ? "CREDIT" : "DEBIT";
+            }
+            default -> throw new IllegalArgumentException("Loại điều chỉnh không hợp lệ (chỉ hỗ trợ ADD, SUBTRACT, SET).");
+        }
+
+        wallet.setBalance(newBalance);
+        walletRepository.save(wallet);
+
+        String cleanNote = (note != null && !note.isBlank())
+                ? note.trim()
+                : ("Admin (" + adminEmail + ") điều chỉnh số dư [" + normalizedMode + "]");
+
+        WalletTransaction tx = new WalletTransaction();
+        tx.setWallet(wallet);
+        tx.setTransactionType("ADJUSTMENT");
+        tx.setDirection(direction);
+        tx.setAmount(txAmount);
+        tx.setBalanceAfter(newBalance);
+        tx.setTransactionStatus("SUCCESS");
+        tx.setIdempotencyKey("ADMIN-ADJ-" + userId + "-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase());
+        tx.setDescription(cleanNote);
+        transactionRepository.save(tx);
+
+        return new WalletResponse(wallet.getWalletId(), wallet.getUser().getUserId(), newBalance, wallet.getUpdatedAt());
+    }
+
+    @Transactional(readOnly = true)
     public Long findPendingUserIdByKeyword(String keyword) {
         if (keyword == null || keyword.isBlank()) return null;
         return transactionRepository

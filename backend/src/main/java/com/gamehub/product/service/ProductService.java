@@ -2,7 +2,6 @@ package com.gamehub.product.service;
 
 import com.gamehub.common.api.PageResponse;
 import com.gamehub.common.exception.ResourceNotFoundException;
-import com.gamehub.favorite.repository.FavoriteRepository;
 import com.gamehub.product.dto.ProductImageDto;
 import com.gamehub.product.dto.ProductResourceDto;
 import com.gamehub.product.dto.ProductResourceFacetsResponse;
@@ -12,7 +11,6 @@ import com.gamehub.product.entity.ProductResource;
 import com.gamehub.product.repository.ProductImageRepository;
 import com.gamehub.product.repository.ProductRepository;
 import com.gamehub.product.repository.ProductResourceRepository;
-import com.gamehub.review.repository.ReviewRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
 import org.springframework.data.domain.PageImpl;
@@ -31,23 +29,17 @@ public class ProductService {
     private final ProductResourceRepository productResourceRepository;
     private final ProductResourceHelper productResourceHelper;
     private final ProductImageRepository productImageRepository;
-    private final ReviewRepository reviewRepository;
-    private final FavoriteRepository favoriteRepository;
     private final EntityManager entityManager;
 
     public ProductService(ProductRepository productRepository,
                           ProductResourceRepository productResourceRepository,
                           ProductResourceHelper productResourceHelper,
                           ProductImageRepository productImageRepository,
-                          ReviewRepository reviewRepository,
-                          FavoriteRepository favoriteRepository,
                           EntityManager entityManager) {
         this.productRepository = productRepository;
         this.productResourceRepository = productResourceRepository;
         this.productResourceHelper = productResourceHelper;
         this.productImageRepository = productImageRepository;
-        this.reviewRepository = reviewRepository;
-        this.favoriteRepository = favoriteRepository;
         this.entityManager = entityManager;
     }
 
@@ -160,32 +152,11 @@ public class ProductService {
                 : ProductImageDto.groupByProductId(
                         productImageRepository.findByProductIdsOrdered(ids));
 
-        Map<Long, Double> avgRatingMap = new HashMap<>();
-        Map<Long, Long> reviewCountMap = new HashMap<>();
-        Map<Long, Long> favoriteCountMap = new HashMap<>();
-        if (!ids.isEmpty()) {
-            for (Object[] row : reviewRepository.getRatingStatsForProducts(ids)) {
-                Long pid = ((Number) row[0]).longValue();
-                Double avg = row[1] != null ? ((Number) row[1]).doubleValue() : null;
-                Long cnt = row[2] != null ? ((Number) row[2]).longValue() : 0L;
-                avgRatingMap.put(pid, avg);
-                reviewCountMap.put(pid, cnt);
-            }
-            for (Object[] row : favoriteRepository.countFavoritesForProducts(ids)) {
-                Long pid = ((Number) row[0]).longValue();
-                Long cnt = row[1] != null ? ((Number) row[1]).longValue() : 0L;
-                favoriteCountMap.put(pid, cnt);
-            }
-        }
-
         List<ProductResponse> responses = content.stream()
                 .map(p -> ProductResponse.from(
                         p,
                         resourceMap.get(p.getProductId()),
-                        imageMap.get(p.getProductId()),
-                        avgRatingMap.get(p.getProductId()),
-                        reviewCountMap.getOrDefault(p.getProductId(), 0L),
-                        favoriteCountMap.getOrDefault(p.getProductId(), 0L)))
+                        imageMap.get(p.getProductId())))
                 .toList();
 
         Pageable pageable = PageRequest.of(safePage, safeSize);
@@ -214,10 +185,7 @@ public class ProductService {
                 .stream()
                 .map(ProductImageDto::from)
                 .toList();
-        Double averageRating = reviewRepository.getAverageRatingForProduct(pid);
-        long reviewCount = reviewRepository.countByProduct_ProductIdAndReviewStatus(pid, "VISIBLE");
-        long favoriteCount = favoriteRepository.countById_ProductId(pid);
-        return ProductResponse.from(product, resources, images, averageRating, reviewCount, favoriteCount);
+        return ProductResponse.from(product, resources, images);
     }
 
     @Transactional(readOnly = true)

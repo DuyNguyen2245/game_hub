@@ -308,3 +308,198 @@ img {
   from { opacity: 0; transform: translateX(40px); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+/* ============================================================================
+   DARK GACHA NEON THEME (Toggle via body.wg-dark)
+   ============================================================================ */
+body {
+  transition: background-color 0.32s ease, color 0.32s ease;
+}
+
+body.wg-dark {
+  --wg-bg-page: #070b17;
+  --wg-card-bg: #11192e;
+  --wg-ink: #f1f5f9;
+  --wg-ink-2: #cbd5e1;
+  --wg-ink-3: #94a3b8;
+  --wg-ink-muted: #64748b;
+
+  --wg-border: rgba(148, 163, 184, 0.16);
+  --wg-border-input: rgba(148, 163, 184, 0.24);
+  --wg-border-hover: rgba(56, 189, 248, 0.45);
+  --wg-card-border: rgba(148, 163, 184, 0.16);
+
+  --wg-blue: #3b82f6;
+  --wg-blue-hover: #60a5fa;
+  --wg-blue-soft: rgba(59, 130, 246, 0.16);
+  --wg-blue-light: rgba(59, 130, 246, 0.12);
+  --wg-blue-surface: #141f38;
+  --wg-blue-surface-2: #182544;
+  --wg-blue-surface-hover: #1e2e54;
+  --wg-blue-border: rgba(96, 165, 250, 0.35);
+  --wg-blue-border-soft: rgba(96, 165, 250, 0.22);
+
+  --wg-chip-bg: #1a243d;
+  --wg-chip-hover: #243356;
+  --wg-chip-border: rgba(148, 163, 184, 0.22);
+
+  --wg-shadow-card: 0 8px 26px -10px rgba(0, 0, 0, 0.65);
+  --wg-shadow-hover: 0 16px 36px -10px rgba(56, 189, 248, 0.32);
+
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(56, 189, 248, 0.08), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(168, 85, 247, 0.09), transparent 38%);
+  background-attachment: fixed;
+}
+
+body.wg-dark .wg-header {
+  background: rgba(9, 14, 28, 0.88) !important;
+  border-bottom-color: rgba(148, 163, 184, 0.16) !important;
+}
+body.wg-dark .hero-banner,
+body.wg-dark .game-card,
+body.wg-dark .wg-acc-card,
+body.wg-dark .resource-filter-panel,
+body.wg-dark .games-hero,
+body.wg-dark .filter-panel,
+body.wg-dark .game-catalog-card,
+body.wg-dark .wg-modal-card,
+body.wg-dark .wg-toast,
+body.wg-dark .user-dropdown,
+body.wg-dark .summary-card,
+body.wg-dark .editor-card,
+body.wg-dark .profile-topbar {
+  background: #11192e !important;
+  border-color: rgba(148, 163, 184, 0.18) !important;
+  color: #f1f5f9;
+}
+body.wg-dark .search-input,
+body.wg-dark .search-pill,
+body.wg-dark .select-pill,
+body.wg-dark .alpha-btn:not(.active),
+body.wg-dark .btn-cat-pill:not(.active),
+body.wg-dark .filter-pill:not(.active),
+body.wg-dark .rf-chip:not(.active),
+body.wg-dark .hero-search-box,
+body.wg-dark .rf-search-wrap,
+body.wg-dark .card-resource-list,
+body.wg-dark .page-btn,
+body.wg-dark .drawer-links {
+  background: #0c1324 !important;
+  border-color: rgba(148, 163, 184, 0.22) !important;
+  color: #e2e8f0 !important;
+}
+body.wg-dark .search-pill input,
+body.wg-dark .hero-search-box input,
+body.wg-dark .rf-search-wrap input,
+body.wg-dark input,
+body.wg-dark select,
+body.wg-dark textarea {
+  color: #f1f5f9;
+}
+body.wg-dark .badge-server {
+  background: rgba(15, 23, 42, 0.82);
+  color: #e2e8f0;
+  border-color: rgba(148, 163, 184, 0.3);
+}
+body.wg-dark ::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+body.wg-dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+}
+
+/* ============================================================================
+   REUSABLE TACTILE GACHA TOGGLE SWITCHES & ACCORDION ANIMATIONS
+   ============================================================================ */
+.wg-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wg-ink-2);
+}
+.wg-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.wg-switch-track {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background 0.26s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+  flex-shrink: 0;
+}
+body.wg-dark .wg-switch-track {
+  background: #334155;
+}
+.wg-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.28);
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.wg-switch input:checked + .wg-switch-track {
+  background: linear-gradient(135deg, #1668ff 0%, #06b6d4 100%);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.45);
+}
+.wg-switch input:checked + .wg-switch-track .wg-switch-thumb {
+  transform: translateX(18px);
+}
+.wg-switch.purple input:checked + .wg-switch-track {
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.48);
+}
+.wg-switch.amber input:checked + .wg-switch-track {
+  background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.48);
+}
+
+/* Smooth Collapsible Drawer (Grid-row 0fr -> 1fr) */
+.wg-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease;
+}
+.wg-collapse.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.wg-collapse-inner {
+  overflow: hidden;
+}
+
+.wg-chevron {
+  display: inline-block;
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.wg-chevron.rotated {
+  transform: rotate(180deg);
+}
+
+/* Tactile bounce click & gacha shimmer */
+@keyframes gachaFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes gachaGlowPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.35); }
+  50% { box-shadow: 0 0 22px 2px rgba(168, 85, 247, 0.45); }
+}
+@keyframes cardFadeSlide {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

@@ -61,5 +61,43 @@ export interface AdminUserResponse {
   avatarUrl?: string;
   userStatus: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
   roles: string[];
+  walletBalance?: number;
+  createdAt?: string;
+}
+
+export interface AdminCreateUserRequest {
+  fullName: string;
+  email: string;
+  password: string;
+  phone?: string;
+  userStatus?: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
+  roles?: string[];
+  initialBalance?: number;
+}
+
+export interface AdminUpdateUserRequest {
+  fullName: string;
+  email: string;
+  phone?: string;
+  avatarUrl?: string;
+  newPassword?: string;
+  userStatus?: 'ACTIVE' | 'LOCKED' | 'PENDING_VERIFICATION';
+  roles?: string[];
+}
+
+export interface AdminWalletAdjustRequest {
+  mode: 'ADD' | 'SUBTRACT' | 'SET';
+  amount: number;
+  note?: string;
+}
+
+export interface AdminWalletTransactionResponse {
+  walletTransactionId: number;
+  transactionType: string;
+  direction: 'CREDIT' | 'DEBIT';
+  amount: number;
+  balanceAfter: number;
+  transactionStatus: string;
+  description?: string;
   createdAt?: string;
 }

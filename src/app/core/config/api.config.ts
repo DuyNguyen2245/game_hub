@@ -15,8 +15,6 @@ export const API_CONFIG = {
     wallet: '/wallet',
     walletTopup: '/wallet/topup',
     payments: '/payments',
-    favorites: '/favorites',
-    reviews: '/reviews',
     tickets: '/tickets',
     adminGames: '/admin/games',
     adminCategories: '/admin/categories',

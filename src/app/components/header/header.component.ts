@@ -29,6 +29,7 @@ import { GameResponse } from '../../core/models/catalog.model';
           <span class="badge-hub">GameHub</span>
         </a>
 
+<<<<<<< HEAD
         <!-- Desktop Search Bar -->
         <div class="search-box desktop-only">
           <span class="search-icon">🔍</span>
@@ -82,12 +83,17 @@ import { GameResponse } from '../../core/models/catalog.model';
           </div>
         </div>
 
+=======
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
           <a routerLink="/games" routerLinkActive="active" class="nav-item" (click)="scrollToTopOnly()">Danh mục game</a>
           <a href="javascript:void(0)" class="nav-item" (click)="openOrders.emit()">
             <span class="nav-icon-badge">📦</span> Đơn hàng
+          </a>
+          <a href="javascript:void(0)" class="nav-item" (click)="openSupport.emit()">
+            <span class="nav-icon-badge">💬</span> Hỗ trợ
           </a>
           <a *ngIf="authService.isStaff()" href="javascript:void(0)" class="nav-item" (click)="goToAdmin()">
             <span class="nav-icon-badge">🛡️</span> Quản trị
@@ -96,6 +102,24 @@ import { GameResponse } from '../../core/models/catalog.model';
 
         <!-- Actions: Auth & Cart -->
         <div class="header-actions">
+<<<<<<< HEAD
+=======
+          <!-- Theme Toggle Switch (Light / Dark Gacha Mode) -->
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            [class.is-dark]="isDarkMode"
+            (click)="toggleDarkMode()"
+            [title]="isDarkMode ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối Gacha Neon'"
+            aria-label="Chuyển giao diện Sáng/Tối">
+            <span class="theme-track">
+              <span class="theme-icon sun">☀️</span>
+              <span class="theme-icon moon">🌙</span>
+              <span class="theme-thumb"></span>
+            </span>
+          </button>
+
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
           <!-- CART PILL BUTTON -->
           <button type="button" class="wg-cart-pill" (click)="openCart.emit()">
             <span class="cart-icon">🛒</span>
@@ -204,6 +228,9 @@ import { GameResponse } from '../../core/models/catalog.model';
           </a>
           <a href="javascript:void(0)" class="drawer-link" (click)="openOrders.emit(); closeMobileMenu()">
             <span>📦</span> Lịch sử đơn hàng
+          </a>
+          <a href="javascript:void(0)" class="drawer-link" (click)="openSupport.emit(); closeMobileMenu()">
+            <span>💬</span> Gửi liên hệ hỗ trợ
           </a>
           <a *ngIf="authService.isStaff()" href="javascript:void(0)" class="drawer-link" (click)="goToAdmin(); closeMobileMenu()">
             <span>🛡️</span> Quản trị hệ thống
@@ -436,7 +463,56 @@ import { GameResponse } from '../../core/models/catalog.model';
     .header-actions {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
+    }
+    .theme-toggle-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+    }
+    .theme-track {
+      position: relative;
+      width: 56px;
+      height: 30px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+      border: 1.5px solid #93c5fd;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+      transition: all 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .theme-toggle-btn.is-dark .theme-track {
+      background: linear-gradient(135deg, #1e1b4b 0%, #0f172a 100%);
+      border-color: #6366f1;
+      box-shadow: 0 0 14px rgba(99, 102, 241, 0.45);
+    }
+    .theme-icon {
+      font-size: 13px;
+      line-height: 1;
+      z-index: 1;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .theme-toggle-btn.is-dark .theme-icon.sun { opacity: 0.45; transform: scale(0.8); }
+    .theme-toggle-btn:not(.is-dark) .theme-icon.moon { opacity: 0.45; transform: scale(0.8); }
+    .theme-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 23px;
+      height: 23px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease;
+    }
+    .theme-toggle-btn.is-dark .theme-thumb {
+      transform: translateX(26px);
+      background: linear-gradient(135deg, #38bdf8 0%, #a855f7 100%);
     }
     .wg-cart-pill {
       display: inline-flex;
@@ -728,6 +804,7 @@ export class HeaderComponent implements OnInit {
   @Output() openCart = new EventEmitter<void>();
   @Output() openRecharge = new EventEmitter<void>();
   @Output() openOrders = new EventEmitter<void>();
+  @Output() openSupport = new EventEmitter<void>();
 
   searchKeyword = '';
   allGames: GameResponse[] = [];
@@ -738,6 +815,11 @@ export class HeaderComponent implements OnInit {
 
   showUserDropdown = false;
   showMobileMenu = false;
+<<<<<<< HEAD
+=======
+  showMobileSearch = false;
+  isDarkMode = false;
+>>>>>>> 5257e4025ff80307860c8c5889877b91c692f0a1
 
   constructor(
     public cartService: CartService,
@@ -745,7 +827,23 @@ export class HeaderComponent implements OnInit {
     private gameService: GameApiService,
     private elRef: ElementRef,
     private router: Router
-  ) {}
+  ) {
+    const savedTheme = localStorage.getItem('wg_theme_mode');
+    this.isDarkMode = savedTheme === 'dark';
+    this.applyTheme();
+  }
+
+  toggleDarkMode(): void {
+    this.isDarkMode = !this.isDarkMode;
+    localStorage.setItem('wg_theme_mode', this.isDarkMode ? 'dark' : 'light');
+    this.applyTheme();
+  }
+
+  private applyTheme(): void {
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('wg-dark', this.isDarkMode);
+    }
+  }
 
   ngOnInit(): void {
     this.gameService.getActiveGames(undefined, 0, 50)
@@ -895,10 +993,6 @@ export class HeaderComponent implements OnInit {
 
   scrollToTopOnly(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  openSupport(): void {
-    window.open('https://m.me/wibugem', '_blank');
   }
 
   logout(): void {
