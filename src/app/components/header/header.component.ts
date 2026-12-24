@@ -29,6 +29,7 @@ import { GameResponse } from '../../core/models/catalog.model';
           <span class="badge-hub">GameHub</span>
         </a>
 
+<<<<<<< HEAD
         <!-- Desktop Search Bar -->
         <div class="search-box desktop-only">
           <span class="search-icon">🔍</span>
@@ -81,6 +82,8 @@ import { GameResponse } from '../../core/models/catalog.model';
             </button>
           </div>
         </div>
+=======
+>>>>>>> c5456aac089a25dce1661baa695e811765d5fd84
         <!-- Desktop Nav Links -->
         <nav class="nav-links desktop-only">
           <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="nav-item" (click)="scrollToTopOnly()">Trang chủ</a>
@@ -112,6 +115,10 @@ import { GameResponse } from '../../core/models/catalog.model';
               <span class="theme-thumb"></span>
             </span>
           </button>
+<<<<<<< HEAD
+=======
+
+>>>>>>> c5456aac089a25dce1661baa695e811765d5fd84
           <!-- CART PILL BUTTON -->
           <button type="button" class="wg-cart-pill" (click)="openCart.emit()">
             <span class="cart-icon">🛒</span>
@@ -907,10 +914,14 @@ export class HeaderComponent implements OnInit {
   filteredGames: GameResponse[] = [];
   showSuggestions = false;
   activeSuggestionIndex = -1;
-  defaultCover = 'https://images.unsplash.com/photo-1542751371-adc38448a05e?w=300&auto=format&fit=crop&q=80';
+  defaultCover = '/images/games/wuthering-waves.png';
 
   showUserDropdown = false;
   showMobileMenu = false;
+<<<<<<< HEAD
+=======
+  showMobileSearch = false;
+>>>>>>> c5456aac089a25dce1661baa695e811765d5fd84
   isDarkMode = false;
 
   constructor(
